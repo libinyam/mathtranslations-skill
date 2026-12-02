@@ -45,10 +45,13 @@ Many transcriptions name labels after the **original book's own number**:
 ```
 
 Then every `\newlabel` in `main.aux` gives the **rendered** number while the label name
-gives the **intended (original)** number. Run `scripts/audit_eq_numbering.py`:
+gives the **intended (original)** number. The shipped checker only inspects labels
+matching `eq:<Roman>.<section>.<number>`. Other label schemes are reported as
+unmatched; it does not invent a numbering for them. Run it from the project
+directory:
 
 ```bash
-python tools/audit_eq_numbering.py [--aux main.aux]
+python <this-skill>/scripts/audit_eq_numbering.py --aux main.aux
 ```
 
 - **CHECK 1** rendered ≠ name; group by section — a *constant offset over a run*
@@ -66,12 +69,12 @@ gap `{3,4,5,8,13}` means those five numbers are missing.
 
 ### Also recompute the counter ourselves
 
-```bash
-python tools/simulate_eq_numbers.py --check-aux   # must print "0 mismatches"
-```
-
-This proves the counter model equals the real LaTeX output, so later "our number" claims
-rest on something verified rather than assumed.
+This repository does **not** include `simulate_eq_numbers.py`. Prove the counter
+model by comparing a hand recount of `\begin{equation}` / `\tag` (in `main.tex`
+include order, including counter resets) with the printed numbers in
+`main.aux`. `audit_eq_numbering.py` is the shipped check for the label-name
+convention above. Later "our number" claims have to rest on that comparison,
+not on a script that is not here.
 
 ## Step 2 — ground truth from the original (pixels)
 
@@ -80,18 +83,31 @@ rest on something verified rather than assumed.
 > **But its right-margin TAG BAND is reliable** — that is what Step 3 exploits.
 
 ```bash
-python tools/find_orig_page.py "Cayley transform"        # fuzzy search of the original OCR layer
-python tools/find_page.py ours "Unitary Operators"       # same, for our PDF
-python tools/render_orig_strip.py 218 222 out.png --layout row
-python tools/render_orig_strip.py 234 239 out.png --layout col --band 335 400
-python tools/verify_sections.py [CH.SEC ...]             # section-bounded side-by-side
-python tools/dump_tags.py orig 218 222                   # raw tag list, one PDF
+python <this-skill>/scripts/find_orig_page.py --pdf ORIG.pdf "Cayley transform"
+python <this-skill>/scripts/render_orig_strip.py --pdf ORIG.pdf 218 222 out.png --layout row
+python <this-skill>/scripts/probe_eq_tags.py --pdf ORIG.pdf
 ```
 
-Read the rendered image yourself. Tags sit flush right at a fixed x — measure once with
-`scripts/probe_eq_tags.py` (for a 439.4 pt page the band is `x ∈ [335, 400]`; for A4 + 25 mm
-margins it is `x ∈ [505, 530]`). **For a scanned book the tag band is typically
-`x0 ≥ 0.74 · page_width` and there is a large horizontal gap to the left of the tag.**
+`find_page.py` and `dump_tags.py` are **not** in this repository. Search the
+translation PDF with the same `find_orig_page.py --pdf` call, and read tags
+from `probe_eq_tags.py` / `textlayer_eqseq.py`.
+
+`verify_sections.py` needs a project-supplied module `compare_eq_numbers`
+(`extract(pdf, xmin, pages)`), which is also **not** shipped. Until that module
+exists, do not run the script; use the aux check and the text-layer harvest.
+Its heading parser expects `\ChapterMacro{ROMAN}{title}` and
+`\SectionMacro{N}{title}` (`--chapter-cmd`, `--section-cmd`). One re-typeset
+book used `yoschapter` / `yossection`. It is not an ordinary `\section` parser.
+
+Read the rendered image yourself. Tags sit flush right at a fixed x — measure
+once with `scripts/probe_eq_tags.py`. The default band is `x0 ≥ 0.74 · page_width`.
+A 439.4 pt page once measured `x ∈ [335, 400]`; an A4 page with 25 mm margins
+once measured `x ∈ [505, 530]`. Pass `--xmin` / `--band` with the number you
+measured. **A real tag also has a large horizontal gap to its left.**
+
+Page offset, when you print folios: measure `offset = index - folio` on two
+body pages (`--offset`). Do not reuse 16. One scanned book had index 322 ↔
+folio 306.
 
 ## Step 3 — source D: harvest the original's own tag band (usually decides the case)
 
@@ -111,21 +127,29 @@ equation tags. Three tricks make it dependable:
    the previous section's tail shares that page) without needing the heading's y.
 
 ```bash
-python tools/textlayer_eqseq.py            # whole book: per-section max + writes _textlayer_eqseq.json
-python tools/textlayer_eqseq.py VIII.5     # one section, page by page
+python <this-skill>/scripts/textlayer_eqseq.py --pdf ORIG.pdf [--offset N] [--data-dir DIR]
+python <this-skill>/scripts/textlayer_eqseq.py --pdf ORIG.pdf VIII.5
 ```
+
+`--data-dir` (default: the working directory) must already contain
+`_orig_struct.json` and `_ours_eqseq.json`. This skill does not generate them.
+`--xmin` overrides the `0.74 × page width` band.
 
 Then vote:
 
 ```bash
-python tools/triangulate_eqnums.py          # 4-source verdict
-python tools/triangulate_eqnums.py --strong # only CONFLICT
+python <this-skill>/scripts/triangulate_eqnums.py --data-dir DIR
+python <this-skill>/scripts/triangulate_eqnums.py --data-dir DIR --strong
 ```
 
-**Source D out-performs source B on prose-line tags.** On Yosida it caught six sections
-(`I.7, IV.2, V.4, X.3, XII.4, XIII.7`) where the tag numbers a *condition/definition body*
-placed in the right margin — B had missed every one, and A agreed with B, so only D broke
-the tie.
+The four JSON files are project outputs. This repository does not include
+generators for `_orig_struct.json`, `_mineru_eqseq.json`, or `_ours_eqseq.json`.
+`textlayer_eqseq.py` writes `_textlayer_eqseq.json`.
+
+**Source D out-performs source B on prose-line tags.** On one scanned book it
+caught six sections (`I.7, IV.2, V.4, X.3, XII.4, XIII.7`) where the tag numbers
+a *condition/definition body* placed in the right margin — B had missed every
+one, and A agreed with B, so only D broke the tie.
 
 ## Defect patterns this audit reliably catches
 
@@ -139,9 +163,9 @@ the tie.
 
 > **Beware the mirrored error**: a chapter intro may *continue onto the next page*, where its
 > first numbered displays live. Judging "the intro has no tags" from its first page alone
-> produces a false defect (this actually happened with Yosida XIV.0 — the (1)(2) are on the
-> following folio). Always confirm the display is unnumbered in **both** the print and the
-> text layer before removing a number.
+> produces a false defect (on one scanned book the chapter-intro tags of XIV.0
+> sat on the following folio). Always confirm the display is unnumbered in **both**
+> the print and the text layer before removing a number.
 
 ## Fix recipes
 
@@ -211,12 +235,15 @@ is for. Record them, explain the artifact, do not chase them.
 
 ## Closing the loop
 
-After any fix: recompile (twice), confirm 0 errors and no `Reference … undefined`, re-run
-`simulate_eq_numbers.py --check-aux` (must be 0 mismatches), re-run the 4-source vote until
-`CONFLICT` is empty, then re-run the project's pagination-dependent tooling (index rebaser,
-overflow checker, regression suite). Equation-number changes *are* supposed to change
-`\eqref` output — that is the point — but **pagination will shift**, so the index links must
-be rebased afterwards.
+After any fix: run the complete XeLaTeX build (root skill:
+`xelatex → xelatex → biber → xelatex → xelatex`, plus `texindy` with `LC_ALL=C`
+before the last pass when a `.idx` exists; not pdfLaTeX), confirm 0 errors and
+no `Reference … undefined` on the last log, re-check the aux against the label
+names, and re-run the 4-source vote until `CONFLICT` is empty. Then re-run the
+**project's** pagination-dependent tooling if it has an index rebaser. This
+skill does not ship `simulate_eq_numbers.py` or `rebase_index.py`.
+Equation-number changes *are* supposed to change `\eqref` output — that is the
+point — but **pagination will shift**, so index links must be rebased afterwards.
 
 Preserve the project's line endings: check with a byte-level test
 (`d.count(b'\r\n')` vs `d.count(b'\n') - d.count(b'\r\n')`) — many editors silently convert
@@ -224,10 +251,21 @@ CRLF↔LF, and the project may require CRLF.
 
 ## Bundled scripts
 
-- `scripts/audit_eq_numbering.py` — Step 1, the exact internal check
+All of these take `--pdf` (or `MT_ORIG_PDF`) where they open a book. None of
+them embed a path to a particular PDF.
+
+- `scripts/audit_eq_numbering.py` — Step 1, the exact internal check (`--aux`)
+- `scripts/find_orig_page.py` — fuzzy phrase search (`--pdf`, optional `--offset`)
 - `scripts/textlayer_eqseq.py` — **Step 3**: harvest the original's right-margin tag band
-  (bracket tolerance + gap filter + run-based section split); emits `_textlayer_eqseq.json`
+  (bracket tolerance + gap filter + run-based section split); emits `_textlayer_eqseq.json`.
+  Needs project-produced `_orig_struct.json` and `_ours_eqseq.json` in `--data-dir`
 - `scripts/triangulate_eqnums.py` — the 4-source vote; consumes `_orig_struct.json`
-  (source B), `_mineru_eqseq.json` (C), `_ours_eqseq.json` (A), `_textlayer_eqseq.json` (D)
-- `scripts/probe_eq_tags.py` — measure the right-margin tag band of a PDF (geometry + gap signature)
-- `scripts/render_orig_strip.py` — render the original's tag band / whole pages for eyeballing
+  (source B), `_mineru_eqseq.json` (C), `_ours_eqseq.json` (A), `_textlayer_eqseq.json` (D).
+  Those inputs are not generated here
+- `scripts/probe_eq_tags.py` — measure the right-margin tag band (`--pdf`, optional `--xmin`)
+- `scripts/render_orig_strip.py` — render the original's tag band (`--pdf`, optional `--offset`, `--band`)
+- `scripts/verify_sections.py` — section-bounded comparison. **Does not run** until the
+  project supplies `compare_eq_numbers.extract`. Not a general `\section` parser
+
+Not in this repository: `simulate_eq_numbers.py`, `find_page.py`, `dump_tags.py`,
+`compare_eq_numbers.py`.

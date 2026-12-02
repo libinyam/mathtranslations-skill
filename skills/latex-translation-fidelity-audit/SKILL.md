@@ -20,10 +20,10 @@ this order, because each prong costs more than the one before it:
    (a) the original PDF and (b) an OCR markdown of the original, at the
    section/paragraph level (NOT page level — see "Page drift" below).
 
-The bundled `scripts/` make every step reproducible. Run them with the managed
-Python: `C:/Users/asus/.workbuddy/binaries/python/versions/3.13.12/python.exe`.
+The bundled `scripts/` make every step reproducible. Run them with `python` on
+`PATH` (the environment that has `pymupdf`). Do not hard-code an interpreter path.
 
-## Environment facts (for this Windows / WorkBuddy setup)
+## Environment
 
 - **Whether `Read` can display an image depends on the running MODEL, not on the tool or the
   machine — probe it, never assume it either way.** Early project notes recorded an absolute claim
@@ -44,8 +44,10 @@ Python: `C:/Users/asus/.workbuddy/binaries/python/versions/3.13.12/python.exe`.
     instead of implying a visual comparison was made.
   Note the output naming: a **range** produces `<prefix>-<page>.png`, a **single
   page** produces `<prefix><page>-<page>.png`. Mind the printed-page ≠ physical-page
-  offset (in the book this was learned on: original = PDF − 21, translation = PDF − 18)
-  — always render by *physical* page. Also: `\operatorname{Coker}`-style operator
+  offset. Measure it on this book (body folio `F`, 0-based index `I`,
+  `offset = I - F`); one algebra translation needed PDF − 21 for the original and
+  PDF − 18 for the translation. Those are not defaults. Always render by
+  *physical* page. Also: `\operatorname{Coker}`-style operator
   names do **not** survive `pdftotext`, so locate a diagram by a Chinese phrase or by
   looking at the render, never by searching for the operator name.
 - If image reading is ever unavailable, fall back to PDF **text** extraction
@@ -58,7 +60,7 @@ Python: `C:/Users/asus/.workbuddy/binaries/python/versions/3.13.12/python.exe`.
   PaddleOCR-VL produces one with print-page markers. But it has systematic
   artifacts (next section). The original **PDF** is authoritative for anchoring
   pages (extract text with `scripts/extract_pdf_text.py`).
-- Managed Python already has `pymupdf` (`import pymupdf`).
+- Install `pymupdf` into the Python you will run (`import pymupdf`).
 
 ## First: structural & cross-reference fidelity (cheapest check, highest yield)
 
@@ -356,8 +358,8 @@ A raw `$…$` extractor pulls in prose. Keep a cluster only if:
    disposition against the original English. Then `apply`.
 4. `grep -n '^\\section{[A-Za-z]' chapters/*.tex` → residual English titles (ignore
    maths-initial titles).
-5. After any new content: recompile and require **0** undefined references, and
-   `grep -c 'Missing character'` = 0.
+5. After any new content: run the complete XeLaTeX build and require **0**
+   undefined references on the last log, and `grep -c 'Missing character'` = 0.
 6. `grep -o '(\./main[a-z0-9-]*\.ind' build.log | sort | uniq -c` → the `.ind`
    xelatex reads is the one texindy wrote.
 
@@ -372,9 +374,11 @@ A raw `$…$` extractor pulls in prose. Keep a cluster only if:
 11. `extract_pdf_text.py` to anchor each chapter start; confirm opening text.
 12. `math_cluster_audit.py <orig.md> <trans_dir>` as a spot-check.
 13. `pdftoppm` + look at the render for every diagram whose arrow direction matters.
-14. Finally run a clean build (`mathtranslation-build-verify` skill) and confirm
-    0 errors / 0 undefined / 0 missing char / 0 overfull, plus the page count and
-    index entry count.
+14. Finally run the complete XeLaTeX build (`mathtranslation-build-verify`:
+    `xelatex → xelatex → biber → xelatex → xelatex`, plus `texindy` with
+    `LC_ALL=C` before the last pass when a `.idx` exists — not pdfLaTeX, and
+    not a single pass) and confirm 0 errors / 0 undefined / 0 missing char /
+    0 overfull on the last log, plus the page count and index entry count.
 
 ## Gotchas hit in practice
 
@@ -407,7 +411,7 @@ A raw `$…$` extractor pulls in prose. Keep a cluster only if:
     downgrade to geometric measurements (`page.get_drawings()`, bbox coordinates), OCR text diffs,
     and source inspection. State the limitation truthfully in the report.
 - **Bash heredoc eats backslashes** → every script in this skill is a file; run
-  with the managed Python, never `python -c`/`python - <<'PY'`. The shim also strips
+  with `python` on PATH, never `python -c`/`python - <<'PY'`. The shim also strips
   one backslash level from patterns typed *inline*, so a correct regex can test as
   broken — put the pattern in a file.
 - **Editing `.tex` must preserve CRLF**: `open(f,'w',encoding='utf-8',newline='')`

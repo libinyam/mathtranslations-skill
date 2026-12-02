@@ -12,7 +12,7 @@ Checks (high signal, tuned against this book):
              i.e. text right after a closing $ or \\].
 
 Usage:
-    python ocr/mathaudit.py [file ...]      (default: chapters/ch0*.tex)
+    python mathaudit.py [file ...]      (default: chapters/*.tex)
 """
 import io
 import glob

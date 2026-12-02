@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Locate text in the ORIGINAL Yosida book by fuzzy phrase search over its OCR layer.
+"""Locate a phrase in an original-book PDF by fuzzy search over its text layer.
 
-Usage:  python tools/find_orig_page.py "Cayley transform" ["another phrase" ...]
-Prints candidate page indices (0-based), printed folio, and the OCR snippet.
+Usage:
+    python find_orig_page.py --pdf PATH [--offset N] PHRASE [PHRASE ...]
+
+``--offset`` is the measured constant ``folio = index - offset`` (0-based
+PyMuPDF index). Omit it to print the index only. Measure the offset on this
+book; do not reuse another book's number. ``MT_ORIG_PDF`` and
+``MT_FOLIO_OFFSET`` are accepted as defaults.
 """
+import argparse
+import os
 import re
 import sys
 
 import pymupdf
-
-ORIG = r'F:\大学\数字资源\数学\分析学\泛函分析\吉田耕作\functional analysis Yosida.pdf'
-FOLIO_OFFSET = 16          # page_index 322 -> printed folio 306
 
 
 def norm(s):
@@ -19,9 +23,20 @@ def norm(s):
 
 
 def main():
-    d = pymupdf.open(ORIG)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--pdf', default=os.environ.get('MT_ORIG_PDF'))
+    ap.add_argument('--offset', type=int, default=None)
+    ap.add_argument('phrases', nargs='+')
+    args = ap.parse_args()
+    if not args.pdf:
+        ap.error('pass --pdf PATH (or set MT_ORIG_PDF)')
+    if args.offset is None and os.environ.get('MT_FOLIO_OFFSET'):
+        offset = int(os.environ['MT_FOLIO_OFFSET'])
+    else:
+        offset = args.offset
+    d = pymupdf.open(args.pdf)
     pages = [norm(d[i].get_text()) for i in range(d.page_count)]
-    for phrase in sys.argv[1:]:
+    for phrase in args.phrases:
         n = norm(phrase)
         print('=' * 70)
         print('PHRASE: %r   (normalised len=%d)' % (phrase, len(n)))
@@ -37,7 +52,10 @@ def main():
         if not hits:
             print('  no match')
         for i, snip in hits[:8]:
-            print('  idx=%-4d folio=%-4d  %s' % (i, i - FOLIO_OFFSET, snip))
+            if offset is None:
+                print('  idx=%-4d folio=(pass --offset)  %s' % (i, snip))
+            else:
+                print('  idx=%-4d folio=%-4d  %s' % (i, i - offset, snip))
     return 0
 
 

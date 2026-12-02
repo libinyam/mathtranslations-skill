@@ -105,9 +105,11 @@ doc = pymupdf.open('main.pdf')
 toc = doc.get_toc(simple=False)      # [level, title, page, dest]
 ```
 
-- Compare each booklet bookmark against its `.toc` entry: the bookmark page must equal
-  `printed page + offset`, where the offset is that book's constant (`正文印刷页 = PDF 物理页 − 18`
-  here). Report every mismatch with the expected value.
+- Compare each booklet bookmark against its `.toc` entry. Measure this book's
+  offset: on a body page, printed folio `F` and 0-based index `I` give
+  `offset = I - F`. One book satisfied `正文印刷页 = PDF 物理页 − 18`; that is
+  not a default. Roman front matter does not follow the Arabic offset. Report
+  every mismatch with the value you measured.
 - `bookmarksnumbered=true` means bookmark titles carry the number (`7.7 Galois 理论应用简述`),
   so match with `in`, not `==`.
 - Levels should mirror the sectioning: chapter → 1, `\section` → 2, `\subsection` and the
@@ -117,17 +119,19 @@ toc = doc.get_toc(simple=False)      # [level, title, page, dest]
 
 A clean run reads: *N entries in `.toc` / N bookmarks / 0 mismatches / 100 % `section*.N`*.
 
-## Environment gotchas (Windows / WorkBuddy)
+## Environment
+
+This skill ships no script. The checks below are the method.
 
 - **Never inline LaTeX regexes in a `bash -c "python -c ..."` one-liner.** Backslash
   collapsing silently turns `\\section\{` into a non-matching pattern and the script reports
   "0 sections" instead of failing. Write the script to a file and run the file.
 - Preserve the source line ending when rewriting: read bytes, decide the separator from
-  `raw.count(b'\r\n')`, join with it, then **assert `LF-only == 0` after writing**. A helper
-  that appends to memory/log files must take the separator from the target file too (some
-  files in the same repo are CRLF, others LF).
-- Rewriting `.toc`-producing sources requires a full multi-pass rebuild (xelatex ×3 for the
-  TOC/anchors to settle), then re-run the checker — a single pass will still show stale
-  anchors.
+  `raw.count(b'\r\n')`, and join with that separator. Do not require every file to be CRLF;
+  some files in one tree are CRLF and others are LF.
+- Rewriting `.toc`-producing sources requires the complete build from the root skill
+  (`xelatex → xelatex → biber → xelatex → xelatex`, XeLaTeX, not pdfLaTeX; `texindy`
+  with `LC_ALL=C` before the final pass only if a `.idx` exists). A single pass still
+  shows stale anchors. `tools/build.sh` is not in this repository.
 - If `main.pdf` is open in a reader, the final `xdvipdfmx` step fails with a write lock;
   close the viewer first.

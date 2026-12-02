@@ -37,8 +37,7 @@ for b in pg.get_text('dict')['blocks']:
         if 'Re T' in t: print(t, l['bbox'])
 ```
 
-- **页码换算**：原书 PDF 页 ≈ folio + 偏移（本项目 Yosida 为 +16，folio 306 → PDF p322）。
-  偏移 = 第一次搜索命中页 − 该页页眉印的 folio。
+- **页码换算**：先在这一本上测量，不要沿用别的书的常数。在正文页读页眉/页脚上的印刷 folio `F`，该页的 PyMuPDF 0-based 索引是 `I`，则 `offset = I - F`（`folio = I - offset`）。再测第二页；两页不一致就不要用单一常数。罗马数字的文前页不服从阿拉伯偏移。某一次扫描版分析书测得 `offset = 16`（索引 322 印着 folio 306）。那是例子，不是默认值。
 - OCR 文本层的行 bbox **可能按小片段乱拆**，只用来定位，不要当排版真值。
   **字形真值看渲染图**：`matrix=Matrix(10~18,10~18)` 高倍裁剪。
   （前提：当前模型能看图。能否 Read PNG 取决于运行中的模型是否多模态，**先探一次**；若 Read 拒绝
@@ -50,8 +49,8 @@ for b in pg.get_text('dict')['blocks']:
 判断「原书怎么排」看三件事，而不是看源码：
 
 1. **几行**：行数（大公式 2 行 vs 我们 5 行）。
-2. **居中还是对齐**：取每行 bbox 的 `(x0+x1)/2`，与正文块中心比较。
-   本项目中：正文块中心 ≈ 219.7pt，原书 λ₁ 行中心 219.5 → **居中**。
+2. **居中还是对齐**：取每行 bbox 的 `(x0+x1)/2`，与**这一页**正文块中心比较。
+   中心要在该 PDF 上量，不要套用别的开本的磅值。一次测量里正文块中心约 219.7pt、某行中心 219.5pt，于是判定居中；换一本书要重测。
 3. **是什么字体**：`\Re`（ℜ 花体）vs 斜体 `Re` 是两个不同字形，渲染图上一目了然。
 
 ## 工作流
@@ -67,7 +66,7 @@ grep -rn 'lambda_{j-1} + i \\\\mu_{j-1}\|E _ {\\\\lambda_{j}' chapters/*.tex
 
 ### 步骤 2：判定异常类型（跑扫描器）
 
-用 `scripts/scan_layout_oddities.py`（见下，把 `ROOT` 指向 `chapters/` 的父目录）：
+用 `scripts/scan_layout_oddities.py`，参数是含 `*.tex` 的章节目录（默认 `./chapters`）：
 
 ```bash
 python scripts/scan_layout_oddities.py
@@ -76,10 +75,10 @@ python scripts/scan_layout_oddities.py
 输出三类：
 - **(A) 显示环境嵌套显示环境** —— 最可靠的"假对齐"探测器，命中少而准。
 - **(B) 编号环境全 `\notag`** —— 多为合法的多行无编号推导，**抽查即可，别批量改**。
-- 行首 `&` 启发式 —— **命中太多、无区分度，别用**（本项目 168 命中，199 个是正常的）。
+- 行首 `&` 启发式 —— **命中太多、无区分度，别用**（在一本书上 168 处命中里多数是正常对齐）。
 
-> 嵌套 (A) 里只有部分是真错：本项目 3 处中 2 处渲染正常（其中 1 处还带真实编号 `\label`，
-> **绝不能动**）。**必须逐处渲染确认真错再改。**
+> 嵌套 (A) 里只有部分是真错：一次审计里 3 处中有 2 处渲染正常（其中 1 处还带真实编号 `\label`，
+> **绝不能动**）。**必须逐处渲染确认真错再改。** 数字是那次审计的结果，不是阈值。
 
 ### 步骤 3：改写（**保住编号是红线**）
 
@@ -127,16 +126,23 @@ python scripts/scan_layout_oddities.py
 
 ### 步骤 5：编译 + 验证（缺一不可）
 
-```bash
-pdflatex -interaction=nonstopmode main.tex   # × 2~3 遍；避免 latexmk 的 Perl 编码坑
-grep -c "^!" main.log                        # 必须 0
-grep "Output written" main.log               # 页数
-grep -c "newlabel" main.aux                  # 与原值对比，必须不变
-grep -i "may have changed" main.log          # 必须空
+跑根技能定义的**完整构建**（XeLaTeX，不是 pdfLaTeX）：
+
+```text
+xelatex → xelatex → biber → xelatex → xelatex
 ```
 
-**铁证**：改动前后 `.aux` 的 `\newlabel` 条数与编号**完全不变**（本项目 1928 条不变）。
-若页数变了 → 索引硬编码页码要重标定（见项目 `rebase_index.py`）。
+有 `.idx` 时，在最后一次 `xelatex` 之前插入 `texindy`（`LC_ALL=C`）。`tools/build.sh` 不在本 skill 里；只有书籍项目提供且实现了上述序列时才用它。判定看**最后一次** `xelatex` 的日志，并且 `^!` 与 `file.tex:line:` 两种错误形式都要为 0（`-file-line-error` 下多数错误没有前导 `!`）。
+
+```bash
+grep -c "^!" main.log
+grep -cE '\.tex:[0-9]+:' main.log
+grep "Output written" main.log
+grep -c "newlabel" main.aux          # 与改动前对比，必须不变
+grep -i "may have changed" main.log  # 必须空
+```
+
+**铁证**：改动前后 `.aux` 的 `\newlabel` 条数与编号**完全不变**。记下改动前的条数，不要套用别的书的条数。若页数变了，而书籍项目自己有索引重定基脚本，再跑那个脚本。本仓库没有 `rebase_index.py`。
 
 ### 步骤 6：出对比图
 
@@ -154,21 +160,19 @@ cv.save('judge/fix_before_after_vs_orig.png')
 
 ## 脚本
 
-- `scripts/scan_layout_oddities.py` —— 扫 (A) 嵌套显示环境 / (B) 全 notag 编号环境。
-  改 `ROOT` 指向包含 `chapters/` 的目录即可。
+- `scripts/scan_layout_oddities.py [chapters_dir]` —— 扫 (A) 嵌套显示环境 / (B) 全 notag 编号环境。
+  项目自有的显示环境名用环境变量 `MT_EXTRA_DISPLAY_ENVS`（逗号分隔）传入。
 - `scripts/fix_hyphen_spacing.py` —— 关掉 `\text{}` 内空格连字符；自动备份、保留 CRLF。
 
 ## 踩坑清单
 
-1. **CRLF**：`.tex` 常是纯 CRLF。编辑前先验 `raw.count(b'\n') == raw.count(b'\r\n')`，
-   用「读 bytes → 分 `\r\n` → 改切片 → 拼回」的方式改，别用会规范化行尾的工具。
+1. **行尾**：先检测文件已经是 LF 还是 CRLF，改完按原样写回。不要假定全书都是 CRLF，也不要让编辑器把一种翻成另一种。
 2. **别相信截断的输出**：`line[:170]` 会把 `\notag` 截成 `\nota`，误判成笔误。
    要判定内容就用完整行。
-3. **latexmk 在本机中文 Windows 会崩**（Perl 代码页），报 "Couldn't open .bcf" +
-   几千条未定义引用。**这不是文档问题**，直接用 `pdflatex`+`biber` 序列。
+3. **`latexmk` 在某些 Windows 代码页下会崩**（Perl locale），报 "Couldn't open .bcf" 并带出一串未定义引用。**这不一定是文档问题**。`mathtranslation.cls` 的完整构建是上面的 XeLaTeX 序列，不是 `pdflatex`。
 4. **`wc -l` 不是压缩效果的度量**：重排公式环境会改变物理行数（可能反增），
    但逻辑显示行是真的减少。看 **PDF 页数**。
 5. **嵌套环境护栏**：合并内层会撑宽外层 `align` 列，把整行推出页面。
    批量操作显示环境时，遇到嵌套必须跳过。
-6. **不确定的字形/记号不要擅自全改**：如 `\Re`(ℜ) vs 斜体 `Re` 涉及全书 196 处，
+6. **不确定的字形/记号不要擅自全改**：如 `\Re`(ℜ) vs 斜体 `Re` 可以在一本书里出现上百处，
    属记号体系决策 → **出证据、问用户**，别自己拍板。

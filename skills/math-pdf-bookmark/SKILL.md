@@ -23,17 +23,15 @@ description: >-
    （`norm()` 删空格会把英文标题压成超长"单词"，重合率恒 0）。
 4. 单进程串行跑书签生成；OCR 至多 2 路。开 6+ 并行进程会**跑死机**。
 
-## Pipeline (per folder, e.g. `F:/.../分析学`)
-工作目录 `_build/`，脚本：`tlbmk.py`(解析引擎) `build_t1.py`(书签生成) `diag.py`(分类)
-`verify.py`(全库校验) `probe_t1.py` `worklist.py` `recover_empties.py`；
-OCR 相关：`wocr_all.py`(多 worker) `winocr.ps1`(WinRT) `render_pages.py` `wocr_build.py`(不可见文字层)
-`copyback.py`；图像目录书专用：`inject_imagetoc.py`(前台 OCR 注入) `build_imagetoc2.py`(标题式抽取)。
+## Pipeline
 
-**复用纪律（复制到新文件夹后必须重指路径）**：
-- `diag.py`、`worklist.py`、`verify.py` 硬编码 `ROOT`（各自文件顶部）→ 改 `ROOT="F:/.../新文件夹"`。
-- `wocr_all.py`、`copyback.py` 硬编码 `BUILD` → 改 `BUILD="F:/.../新文件夹/_build"`。
-- `build_t1.py`/`tlbmk.py`/`recover_empties.py` **不依赖 ROOT**（走 worklist，路径由 worklist 提供），无需改。
-- ⚠️ `verify.py` 的 `ROOT` 极易漏改：漏改会扫描到旧文件夹而误报/漏报，务必每个新文件夹都核对一遍。
+**本仓库没有这些脚本。** 下面的文件名是方法里的角色，不是本 skill 附带的程序。不要补写它们，除非用户另行要求实现。若书籍项目或别的工作目录里已经有同名脚本，把文件夹参数指到**当前**要处理的目录，不要沿用上一个文件夹的绝对路径。
+
+角色（均未随本 skill 提供）：`tlbmk.py`（解析）、`build_t1.py`（书签生成）、`diag.py`（分类）、`verify.py`（校验）、`probe_t1.py`、`worklist.py`、`recover_empties.py`；扫描件 OCR：`wocr_all.py`、`winocr.ps1`、`render_pages.py`、`wocr_build.py`、`copyback.py`；图像目录：`inject_imagetoc.py`、`build_imagetoc2.py`。
+
+工作目录用项目里的 `_build/`（或你指定的目录）。若那些外部脚本在文件顶部写死了 `ROOT` / `BUILD`，改成当前文件夹，或改为从命令行 / 环境变量读取。漏改 `verify.py` 的 `ROOT` 会去扫上一个文件夹。`build_t1.py` / `tlbmk.py` / `recover_empties.py` 若只吃 worklist 里的路径，就不必再设 `ROOT`。
+
+印刷页偏移按**这一本**从页眉页码图测量并抽样验证，不要抄上一本书的常数。
 
 ### Phase 0 — 分类 (diag.py)
 对每本 PDF 取文本层，按前 11 个分位采样文字密度：

@@ -1,12 +1,15 @@
 # -*- coding: utf-8 -*-
-"""三路交叉验证：PaddleOCR-JSON × MinerU-md × 本项目源码模拟。
+"""四源交叉验证：PaddleOCR-JSON × MinerU-md × 译本源码 × 原书文字层。
 
 只有「两个独立 OCR 源彼此一致、却与我们的模拟不同」才判为 CONFLICT（强证据）；
 两源本身不一致的判为 UNRESOLVED（须回像素取证）。
 
 用法:
-    python tools/triangulate_eqnums.py            # 全表
-    python tools/triangulate_eqnums.py --strong   # 只看 CONFLICT
+    python triangulate_eqnums.py [--data-dir DIR] [--strong]
+
+四个 JSON（``_orig_struct.json``、``_mineru_eqseq.json``、``_ours_eqseq.json``、
+``_textlayer_eqseq.json``）由项目自己产出，本仓库不提供生成器。
+``--data-dir`` 默认当前目录，也可用 MT_DATA_DIR。
 """
 import json
 import os
@@ -14,12 +17,23 @@ import re
 import sys
 import collections
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.environ.get('MT_DATA_DIR', os.getcwd())
+
+
+def _open(path):
+    full = os.path.join(ROOT, path)
+    if not os.path.isfile(full):
+        raise SystemExit(
+            '%s not found in %s. The four-source JSON files are produced by the '
+            'book project; this skill does not ship generators. Pass --data-dir.'
+            % (path, ROOT)
+        )
+    return open(full, encoding='utf-8')
 
 
 def load_json_src(path):
     """_orig_struct.json → {key: [tag,...]}（tag 为 dict，取 'num'）"""
-    with open(os.path.join(ROOT, path), encoding='utf-8') as f:
+    with _open(path) as f:
         d = json.load(f)
     out = collections.OrderedDict()
     for s in d['sections']:
@@ -30,7 +44,7 @@ def load_json_src(path):
 
 def load_flat(path, keys):
     """_mineru_eqseq.json（list，有 'key'+'tags'）"""
-    with open(os.path.join(ROOT, path), encoding='utf-8') as f:
+    with _open(path) as f:
         d = json.load(f)
     out = collections.OrderedDict()
     for s in d:
@@ -41,7 +55,7 @@ def load_flat(path, keys):
 
 def load_ours(path):
     """_ours_eqseq.json（list，扁平事件流，含 chap/sec/num）"""
-    with open(os.path.join(ROOT, path), encoding='utf-8') as f:
+    with _open(path) as f:
         d = json.load(f)
     out = collections.OrderedDict()
     for s in d:
@@ -56,7 +70,7 @@ def load_layer(path):
     full = os.path.join(ROOT, path)
     if not os.path.exists(full):
         return {}
-    with open(full, encoding='utf-8') as f:
+    with _open(path) as f:
         d = json.load(f)
     out = {}
     for s in d:
@@ -98,6 +112,9 @@ def stats(tags):
 
 
 def main():
+    global ROOT
+    if '--data-dir' in sys.argv:
+        ROOT = sys.argv[sys.argv.index('--data-dir') + 1]
     j = load_json_src('_orig_struct.json')
     m = load_flat('_mineru_eqseq.json', None)
     o = load_ours('_ours_eqseq.json')

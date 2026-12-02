@@ -17,8 +17,10 @@ numbering. This skill is the safe, auditable recipe.
 
 ## When to use
 
-- A translation uses the old ctexart template and must move to
-  `.../mathtranslations-translation-template/mathtranslation.cls` (v3.1).
+- A translation uses the old ctexart template and must move onto a
+  user-supplied `mathtranslation.cls` v3.x (ctexbook). This skill repository
+  does not ship that class. The legacy single-file template bundled here is
+  `assets/mathtranslations-translation-template.tex`.
 - The old source uses `\section` for chapters (because old `\section` rendered like a chapter).
 - Symptom that this skill is needed: after the swap, equations become `(n.m)`, theorem numbers
   restart inside chapters, or "术语索引" becomes "第 N 章".
@@ -134,20 +136,30 @@ gets numbered and the index appears as "第 N 章". Override the chapter command
 ## Step 6 — Body skeleton
 
 ```latex
-\makecover            % NOT \maketitle — v3.1 redefines it to the book cover
+\makecover            % NOT \maketitle — v3.x redefines the cover
 \frontmatter
-  % 获奖说明 / \chapter*{译者说明} / \tableofcontents
+  % 获奖说明 / \chapter*{译者说明} / \makecontents
 \mainmatter
   \chapter{...} ...   % content, \input files
-\backmatter
-  \chapter*{参考文献}\nocite{*}\printbibliography[...]
-  \printterminology
+\appendix             % when the book has appendices
+\makebibliography     % class command: chapter + biblatex. Do not \usepackage{biblatex}
+\printterminology     % last
 ```
+
+If the supplied class has no `\makebibliography`, the older manual
+`\chapter*{参考文献}` plus `\printbibliography` is the fallback. Prefer the
+class command when it exists. Do not load biblatex a second time.
 
 ## Step 7 — Verify (do not trust "rc=0")
 
-1. Build with the project driver (`xelatex` ×3 + `biber`/`bibtex`; `texindy` for the index).
-   Require **errors=0, undefined=0**; treat `overfull`/`underfull` as cosmetic only.
+1. Run the complete build from the root skill: XeLaTeX, not pdfLaTeX,
+   `xelatex → xelatex → biber → xelatex → xelatex`, and `texindy` with
+   `LC_ALL=C` immediately before the final `xelatex` only when a `.idx`
+   exists. `tools/build.sh` is not in this skill; use it only if the book
+   project supplies it and it runs that sequence. Require **errors=0,
+   undefined=0** on the last log (count both `^!` and `file.tex:line:`);
+   treat `overfull`/`underfull` as cosmetic only. See
+   `mathtranslation-build-verify`.
 2. **Regression-audit the PDF against the pre-swap baseline** with `pymupdf` (text, since the
    renderer cannot see images):
    - Record and compare: heading sequence; equation-label multiset; theorem/lemma/prop numbering
@@ -158,11 +170,10 @@ gets numbered and the index appears as "第 N 章". Override the chapter command
 3. Intended visual changes (v3.1 makes `\headfont` a *real* hei font, chapter label layout differs)
    are expected and must not be "fixed".
 
-## Environment notes (this Windows/WorkBuddy box)
+## Environment
 
-- `dirname`/`head`/`ls`/`wc`/`tail` are **broken** in the Bash tool. Use Python for all file work:
-  `C:/Users/asus/.workbuddy/binaries/python/versions/3.13.12/python.exe`.
-- TeX binaries live in `D:\texlive\2026\bin\windows\`.
-- Preserve each source file's original line endings (many are CRLF); do not let an editor flip them.
-- Deleting many temp files (`_cltest*`) can trip `SAFE_DELETE_BULK_CONFIRM_REQUIRED`; just re-issue
-  the build instead of chaining a big delete.
+- Find `python` and `xelatex` on `PATH`, or set `TEXLIVE_BIN` to the TeX Live
+  `bin` directory. Do not hard-code an install path.
+- Preserve each source file's original line endings; do not let an editor flip
+  them. Some chapter files are CRLF, others are LF. Detect and keep.
+- Probe the shell you have. If coreutils are missing, use Python for file work.

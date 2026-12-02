@@ -87,7 +87,8 @@ Two of these are worth extra emphasis:
 
 * **`BAR_SWALLOW` is the most damaging and the least visible.** An odd `|` count
   inside `$…$` is the cheapest detector there is and it caught three real defects in
-  one pass (`scan_ocr4.py`). `\big]` where `\big|` is meant is the same bug in
+  one pass. `scan_ocr4.py` is **not** in this repository; the bundled scanners
+  are `mathaudit.py`, `fnaudit.py`, `fndump.py`, and `fnshow.py`. `\big]` where `\big|` is meant is the same bug in
   big-delimiter form — look for `\big`/`\Big`/`\bigg`/`\Bigg` followed by `]` or `[`
   and check each has a partner.
 * **`STARPOS` proves you cannot generalise within a book.** `weak*` and `sgn*` sit

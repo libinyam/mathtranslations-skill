@@ -33,8 +33,7 @@ agent_created: true
 ### A. 用 `main.aux` 定位原文页（比文本搜索可靠得多）
 
 `\newlabel{<label>}{{<编号>}{<页>}{<section>}{<anchor>}{}}` 直接给出**印刷页**。
-再按本项目固定的“印刷页 → PDF 页”偏移换算成 PDF 页（本项目 offset = 18），得到 PyMuPDF 的
-0-based 索引 `index = 印刷页 + offset - 1`。
+再换算成 PDF 页。偏移必须在**这一本**上测量：找一页页眉/页脚印着 folio `F` 的正文，其 PyMuPDF 0-based 索引是 `I`，则 `offset = I - F`（`folio = I - offset`），0-based 索引 `index = F + offset`。再测第二页；不一致就不要用单一常数。罗马数字文前页另算。某本书曾测得翻译稿 `offset = 18`，那不是默认值。
 
 **务必用 aux，不要靠 `page.get_text()` 搜标签文字。** 中文正文里 `引理 4.9` 能被搜到，但**数学
 内容是搜不到的** —— 例如 `Hom(G,\Q/\Z)`、`H^1(G,\Q)` 在抽取文本里根本匹配不上（数学字体断字），
@@ -87,7 +86,7 @@ agent_created: true
 
 ### 2. 定位原书对应页
 
-- 记录翻译稿的“印刷页 → PDF 页”偏移（例如 v4.03 原书 PDF 页 = 印刷页 + 9）。
+- 按上面的办法测量“印刷页 → PDF 页”偏移。不要抄另一本书的常数。
 - 用 PyMuPDF 渲染原书对应页：
   ```python
   import fitz
@@ -114,12 +113,13 @@ agent_created: true
 
 ### 5. 编译验收
 
-- 运行完整管线（本项目示例）：
+- 运行根技能定义的完整构建（XeLaTeX，不是 pdfLaTeX）：
   ```
-  xelatex → biber → xelatex → texindy → xelatex
+  xelatex → xelatex → biber → xelatex → xelatex
   ```
-- `texindy` 必须带 `LC_ALL=C LANG=C`（否则 perl locale 报错退出 2，且**静默沿用旧 `main.ind`**，
-  索引页码全错）。详见 `mathtranslation-build-verify` skill。
+  只有存在 `.idx` 时，才在最后一次 `xelatex` 之前插入 `texindy`。
+- `texindy` 必须带 `LC_ALL=C LANG=C LC_CTYPE=C`（否则 perl locale 报错退出 2，且**静默沿用旧 `.ind`**，
+  索引页码全错）。`tools/build.sh` 不在本仓库；书籍项目若提供且实现了上述序列，可以用它。详见 `mathtranslation-build-verify`。本 skill 不附带脚本。
 - 验收标准：`0 error`、`0 undefined reference`、`0 multiply-defined`。
 - 清理临时 PNG（`_arr*.png`、`_orig_*.png`、`_verify_*.png`、`d*.png`、`tile_*.png` 等）与临时脚本。
 
@@ -127,8 +127,7 @@ agent_created: true
 
 - 同文件多处编辑必须串行执行，避免并行 `Edit` 互相覆盖。批量改多个文件时，写一个 Python 脚本
   逐块 `replace`（每块断言 `count == 1`），比手工多次 `Edit` 安全且可复现。
-- **保持行尾 CRLF**：本项目 `ch*.tex` 是 CRLF，脚本改文件时要 `newline=''` 读写字节，别让
-  Python 把 `\r\n` 变成 `\n`（会产生整文件 diff 噪声）。
+- **保持原有行尾**：先检测文件是 LF 还是 CRLF，写回时用同一种。不要假定章节文件都是 CRLF。
 - 不要改动已完成译文或 `mycommand.sty`；新宏只加在 `main.tex`。
 - 编辑完**必须**重编译并**渲染修复页看效果** —— 源码改对不等于排版正确（行列对齐、箭头头、
   嵌套分数在窄列里溢出，都只有看图才知道）。

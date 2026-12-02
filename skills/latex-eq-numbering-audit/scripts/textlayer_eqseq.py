@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """第四路独立源：原书 PDF 自带文字层里的右缘“方程编号”标签。
 
-与前三个源（PaddleOCR-JSON / MinerU-md / 本项目源码模拟）相互独立：
+与另外三路（PaddleOCR-JSON / MinerU-md / 译本源码模拟）相互独立：
 文字层由扫描 PDF 的 OCR 生成，位置精确，能捕捉到 JSON 漏标的 tag
 （例如 VIII.5 的 (3)(4) 写在散文行右缘、XIII.2 的 (3)(28) 同理）。
 
@@ -12,9 +12,14 @@
 的 y 坐标即可正确切分。
 
 用法:
-    python tools/textlayer_eqseq.py                 # 全表：逐节对比 + 写 JSON
-    python tools/textlayer_eqseq.py VIII.5          # 单节明细（逐页右缘标签）
-    python tools/textlayer_eqseq.py --json          # 仅重生成 _textlayer_eqseq.json
+    python textlayer_eqseq.py --pdf ORIG.pdf [--data-dir DIR] [--offset N] [--xmin X]
+    python textlayer_eqseq.py --pdf ORIG.pdf VIII.5
+    python textlayer_eqseq.py --pdf ORIG.pdf --json
+
+``--data-dir``（默认当前目录，或 MT_DATA_DIR）里要有项目自己产出的
+``_orig_struct.json`` 与 ``_ours_eqseq.json``。本仓库不提供生成器。
+``--offset`` 是测得的 ``folio = index - offset``，不设则只打印 index。
+``--xmin`` 不设时用该页宽度的 0.74。不要沿用别的书的页偏移或右缘坐标。
 """
 import json
 import os
@@ -24,10 +29,10 @@ import collections
 
 import pymupdf
 
-ORIG = r'F:\大学\数字资源\数学\分析学\泛函分析\吉田耕作\functional analysis Yosida.pdf'
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLIO_OFFSET = 16          # folio = pdf_index - 16  (与 render_orig_strip 一致)
-X_MIN = 352.0              # 右缘起点（版心右界约 373pt）
+ORIG = None
+DATA_DIR = None
+FOLIO_OFFSET = None        # None → 不把 index 换算成 folio
+X_MIN = None               # None → 0.74 × 该页宽度
 OUT_JSON = '_textlayer_eqseq.json'
 
 # 形如 (12)  (12')  (12'')  (i)  (vii')  —— 必须带括号；
@@ -78,7 +83,8 @@ def page_tags(pg):
         ln.sort(key=lambda w: w[0])
         for i, w in enumerate(ln):
             x0, y0, txt = w[0], w[1], w[4]
-            if x0 < X_MIN or len(txt) > 7:
+            xmin = X_MIN if X_MIN is not None else 0.74 * pg.rect.width
+            if x0 < xmin or len(txt) > 7:
                 continue
             v = normalize(txt)
             if v is None:
@@ -158,9 +164,20 @@ def per_key_max(tags):
     return (max(arab) if arab else 0), len(arab), sorted(rom)
 
 
+def _load(name):
+    path = os.path.join(DATA_DIR, name)
+    if not os.path.isfile(path):
+        raise SystemExit(
+            '%s not found in %s. Those JSON sidecars are produced by the book '
+            'project; this skill does not ship a generator. Pass --data-dir.'
+            % (name, DATA_DIR)
+        )
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
 def ours_map():
-    with open(os.path.join(ROOT, '_ours_eqseq.json'), encoding='utf-8') as f:
-        d = json.load(f)
+    d = _load('_ours_eqseq.json')
     out = collections.defaultdict(list)
     for e in d:
         k = '%s.%s' % (e['chap'], '0' if e['sec'] is None else e['sec'])
@@ -169,8 +186,13 @@ def ours_map():
 
 
 def load_struct():
-    with open(os.path.join(ROOT, '_orig_struct.json'), encoding='utf-8') as f:
-        return json.load(f)
+    return _load('_orig_struct.json')
+
+
+def folio_of(index):
+    if FOLIO_OFFSET is None:
+        return '?'
+    return index - FOLIO_OFFSET
 
 
 def single(key):
@@ -191,7 +213,7 @@ def single(key):
     if sec:
         for pi in range(sec['start_page'], sec['start_page'] + 6):
             tg = page_tags(doc[pi])
-            print('  idx %d (folio %s): %s' % (pi, pi - FOLIO_OFFSET,
+            print('  idx %d (folio %s): %s' % (pi, folio_of(pi),
                   ' '.join(t['raw'] for t in tg) or '(none)'))
 
 
@@ -220,7 +242,7 @@ def main():
         rows.append({'key': key, 'max': mx, 'n': na, 'romans': rom,
                      'ours': omx, 'tags': seq})
 
-    with open(os.path.join(ROOT, OUT_JSON), 'w', encoding='utf-8') as f:
+    with open(os.path.join(DATA_DIR, OUT_JSON), 'w', encoding='utf-8') as f:
         json.dump(rows, f, ensure_ascii=False, indent=1)
 
     mm = [r for r in rows if r['max'] != r['ours']]
@@ -230,10 +252,44 @@ def main():
         print('   %-9s LAYER=%-3s OURS=%-3s' % (r['key'], r['max'], r['ours']))
 
 
+def consume_options(argv):
+    global ORIG, DATA_DIR, FOLIO_OFFSET, X_MIN
+    DATA_DIR = os.environ.get('MT_DATA_DIR', os.getcwd())
+    ORIG = os.environ.get('MT_ORIG_PDF')
+    if os.environ.get('MT_FOLIO_OFFSET'):
+        FOLIO_OFFSET = int(os.environ['MT_FOLIO_OFFSET'])
+    if os.environ.get('MT_TAG_XMIN'):
+        X_MIN = float(os.environ['MT_TAG_XMIN'])
+    rest = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == '--pdf' and i + 1 < len(argv):
+            ORIG = argv[i + 1]
+            i += 2
+        elif a == '--data-dir' and i + 1 < len(argv):
+            DATA_DIR = argv[i + 1]
+            i += 2
+        elif a == '--offset' and i + 1 < len(argv):
+            FOLIO_OFFSET = int(argv[i + 1])
+            i += 2
+        elif a == '--xmin' and i + 1 < len(argv):
+            X_MIN = float(argv[i + 1])
+            i += 2
+        elif a in ('-h', '--help'):
+            print(__doc__)
+            raise SystemExit(0)
+        else:
+            rest.append(a)
+            i += 1
+    if not ORIG:
+        raise SystemExit('pass --pdf PATH (or set MT_ORIG_PDF)')
+    return rest
+
+
 if __name__ == '__main__':
-    if '--json' in sys.argv:
-        main()
-    elif len(sys.argv) > 1 and not sys.argv[1].startswith('-'):
-        single(sys.argv[1])
+    rest = consume_options(sys.argv[1:])
+    if rest and not rest[0].startswith('-'):
+        single(rest[0])
     else:
         main()

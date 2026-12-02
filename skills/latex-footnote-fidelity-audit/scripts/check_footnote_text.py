@@ -3,8 +3,14 @@
 
     python check_footnote_text.py <project-root> [chapter numbers...]
 
-``<project-root>`` must hold ``src/chN.blocks.md`` (OCR dump) and
-``chapters/ch0N.tex`` (delivered book).  Default chapter range is 1..7.
+By default the OCR dump is ``src/chN.blocks.md`` and the chapter is
+``chapters/chNN.tex`` (``N`` is not zero-padded in the dump, and is
+zero-padded to two digits in the ``.tex`` name). Override with
+``MT_OCR_BLOCKS`` and ``MT_CHAPTER_TEX``, which are format strings using
+``{n}`` (for example ``chapters/ch{n:02d}.tex``).
+
+If you pass no chapter numbers, the script discovers ``chN.blocks.md`` under
+the dump's directory. It does not assume a chapter range.
 
 Two independent checks per chapter, because they fail differently:
 
@@ -30,7 +36,30 @@ BLOCK = re.compile(r'^<<p(\d+)\|([a-z_]+)\|bbox=\[([^\]]*)\]>>(.*?)(?=^<<p|\Z)',
 HEAD = re.compile(r'^\s*\$\s*\^\{?(\d+)\}?\s*\$\s*(\S.*)$', re.S)
 
 root = sys.argv[1] if len(sys.argv) > 1 else '.'
-chapters = [int(x) for x in sys.argv[2:]] or list(range(1, 8))
+TEX_PAT = os.environ.get('MT_CHAPTER_TEX', 'chapters/ch{n:02d}.tex')
+OCR_PAT = os.environ.get('MT_OCR_BLOCKS', 'src/ch{n}.blocks.md')
+
+
+def discover_chapters():
+    sample = OCR_PAT.format(n=1)
+    directory = os.path.dirname(os.path.join(root, sample)) or '.'
+    found = []
+    if not os.path.isdir(directory):
+        return found
+    for name in sorted(os.listdir(directory)):
+        m = re.match(r'ch(\d+)\.blocks\.md$', name)
+        if m:
+            found.append(int(m.group(1)))
+    return found
+
+
+chapters = [int(x) for x in sys.argv[2:]] or discover_chapters()
+if not chapters:
+    sys.exit(
+        'no chapters. Pass chapter numbers, or place OCR dumps where %s '
+        'expects them (override with MT_OCR_BLOCKS / MT_CHAPTER_TEX).'
+        % OCR_PAT
+    )
 
 
 def norm(s):
@@ -43,7 +72,7 @@ def norm(s):
 
 def ocr_notes(ch):
     """``{number: (page, body)}`` -- first occurrence wins."""
-    path = os.path.join(root, 'src', 'ch%d.blocks.md' % ch)
+    path = os.path.join(root, OCR_PAT.format(n=ch))
     text = io.open(path, encoding='utf-8').read()
     seen, dup = {}, []
     for m in BLOCK.finditer(text):
@@ -62,7 +91,11 @@ def ocr_notes(ch):
 
 bad = 0
 for ch in chapters:
-    tex_path = os.path.join(root, 'chapters', 'ch%02d.tex' % ch)
+    tex_path = os.path.join(root, TEX_PAT.format(n=ch))
+    if not os.path.isfile(tex_path) or not os.path.isfile(os.path.join(root, OCR_PAT.format(n=ch))):
+        print('ch%02d  missing %s or %s' % (ch, TEX_PAT.format(n=ch), OCR_PAT.format(n=ch)))
+        bad = 1
+        continue
     tex = io.open(tex_path, encoding='utf-8').read()
     n_tex = len(re.findall(r'\\footnote\{', tex))
     notes, dup = ocr_notes(ch)

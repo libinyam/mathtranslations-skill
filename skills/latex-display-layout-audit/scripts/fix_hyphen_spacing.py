@@ -12,7 +12,7 @@ Usage:
     python fix_hyphen_spacing.py [chapters_dir] [--apply]
 Without --apply it is a dry run.  Backs up every touched file to
     <chapters_dir>/../archive/chapters_backup/<date>_before_hyphen_fix/
-and preserves CRLF exactly.
+and writes the file back with the newline style it already had.
 """
 import re, os, sys, shutil, datetime
 
@@ -37,7 +37,7 @@ def main():
         raw = open(path, 'rb').read()
         if b' - ' not in raw:
             continue
-        assert raw.count(b'\n') - raw.count(b'\r\n') == 0, '%s is not pure CRLF' % name
+        newline = '\r\n' if raw.count(b'\r\n') > raw.count(b'\n') - raw.count(b'\r\n') else '\n'
         text = raw.decode('utf-8')
         new, n = PAT.subn(r'\1-\2', text)
         if n == 0:
@@ -49,7 +49,10 @@ def main():
             dst = os.path.join(bk, name)
             if not os.path.exists(dst):
                 shutil.copy2(path, dst)
-            open(path, 'wb').write(new.encode('utf-8'))
+            written = new.replace('\r\n', '\n').replace('\r', '\n')
+            if newline == '\r\n':
+                written = written.replace('\n', '\r\n')
+            open(path, 'wb').write(written.encode('utf-8'))
             print('%-16s fixed %d (backup: %s)' % (name, n, bk))
         else:
             print('%-16s would fix %d  [dry run]' % (name, n))
