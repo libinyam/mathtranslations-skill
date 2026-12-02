@@ -1,271 +1,70 @@
 ---
 name: latex-eq-numbering-audit
 description: >
-  Audit the equation numbering of a re-typeset LaTeX math book against the ORIGINAL
-  printed book, then report AND fix the exact sections/missing numbers. Use when the source
-  is a transcription of a scanned classic (Yosida, Rudin, Bourbaki…) and you must confirm
-  that formula numbers match the original "one by one" — e.g. when labels disagree with
-  rendered numbers, when a numbered display was flattened into inline text, when a
-  chapter's opening section does not restart the counter, or when the original used
-  roman-numeral equation tags (i)(ii)(iii) that came out as arabic.
+  Audit equation numbers of a re-typeset LaTeX book against the original, then fix
+  the mismatches. Use when a numbered display was flattened inline, a chapter opening
+  did not reset the counter, label names disagree with the rendered numbers, or roman
+  tags (i)(ii)(iii) were printed as arabic.
 agent_created: true
 ---
 
-# LaTeX equation-numbering audit against the original book
+# Equation numbers against the original
 
-## When to use
+Vote on each section's maximum arabic tag. A source value of 0 means no data and is ignored.
 
-Someone asks to "compare with the original and confirm the formula-numbering issues",
-or you notice `\eqref` output that contradicts hard-coded numbers in the prose.
+| Source | What it is |
+| --- | --- |
+| A | Our build: labels versus `main.aux`, and a hand recount of the counter |
+| B | Structured OCR (`formula_number` by geometry), if the project has it |
+| C | A second OCR markdown. Corroboration only; old scans drop most displays |
+| D | The original PDF's right-margin tag band |
 
-## The method: 4 independent sources, then a vote
+`CONFLICT`: every source that has data agrees, and disagrees with us. Fix. `layer-ok`: D agrees with us. `layer-diff`: D disagrees; inspect, usually a boundary or gap-filter artifact. `agree`: all agree.
 
-| # | Source | How | Reliability |
-|---|---|---|---|
-| A | **Our own build** | recount LaTeX's counter independently, then verify against the real `main.aux` label by label | exact (proves model == output) |
-| B | **PaddleOCR-VL JSON** | structured OCR; `formula_number` blocks assigned to sections **by geometry** | high; occasionally misses a tag placed in the right margin of a prose line |
-| C | **MinerU markdown** | second OCR, reads `\tag{N}` | low on old scans — drops most display math; corroboration only |
-| D | **The original PDF's own text layer** | right-margin tag band + gap filter + run-based split (see Step 3) | high **when filtered**; the most faithful to the printed page |
+Do not read formulas from the text layer. The right-margin tags are usable once filtered.
 
-Vote on each section's **maximum arabic tag**:
+## Our numbers
 
-- `CONFLICT` — every source that has data agrees *and* disagrees with us → must fix.
-- `layer-ok` — source D agrees with us, the rest is noise → **we are right**.
-- `layer-diff` — D disagrees → inspect by hand (usually D's own artifact, see §Tool limits).
-- `agree` — everyone agrees. A source value of **0 means "no data"** and is excluded from the vote.
-
-## Step 1 — internal consistency check (free and exact)
-
-Many transcriptions name labels after the **original book's own number**:
-
-```latex
-\label{eq:VII.4.5}      % chapter VII, section 4, original equation (5)
-\label{eq:VIII.5.vii'}  % roman-tagged equation (vii')
-\label{eq:XI.0.1}       % chapter XI, unnumbered intro section, equation (1)
-```
-
-Then every `\newlabel` in `main.aux` gives the **rendered** number while the label name
-gives the **intended (original)** number. The shipped checker only inspects labels
-matching `eq:<Roman>.<section>.<number>`. Other label schemes are reported as
-unmatched; it does not invent a numbering for them. Run it from the project
-directory:
+Labels are often named `eq:<Roman>.<section>.<n>`. The name is the intended original number; `\newlabel` is what we printed. The checker only understands that pattern.
 
 ```bash
 python <this-skill>/scripts/audit_eq_numbering.py --aux main.aux
 ```
 
-- **CHECK 1** rendered ≠ name; group by section — a *constant offset over a run*
-  (`rendered = name − 1`) means exactly one numbered display is missing earlier.
-- **CHECK 2** section whose integer sequence is not 1,2,3,… (gap).
-- **CHECK 3** duplicated integer inside a section (often a legitimate `\tag{1'}`).
+- A constant offset (`rendered = name − 1`) means one numbered display is missing earlier.
+- A gap in `1,2,3,…` is a missing number. A duplicate is often a legitimate `(1')`.
+- Names can be sparse. If the names jump `.1, .3, .4`, the original `(2)` was dropped.
+- A hard-coded `($4$)` in the prose is usually a display that was flattened inline.
 
-**The label names are a clue, never the metric.** They are frequently **sparse**, but when a
-whole section is short by one, the names still list the original set: e.g. `XIII.7` labelled
-`.1, .3, .4, …, .14` is proof that the original's **(2)** exists and we dropped it. Likewise a
-gap `{3,4,5,8,13}` means those five numbers are missing.
+There is no counter simulator in this repository. Recount `\begin{equation}` / `\tag` in `\input` order, including resets, and compare with the aux before claiming "our number".
 
-> **Fingerprint**: a **hard-coded literal** like `($13$)`, `($1$)`, `($4$)` in the prose is
-> nearly always a numbered display that was flattened into inline text. Grep for it.
+## The original
 
-### Also recompute the counter ourselves
-
-This repository does **not** include `simulate_eq_numbers.py`. Prove the counter
-model by comparing a hand recount of `\begin{equation}` / `\tag` (in `main.tex`
-include order, including counter resets) with the printed numbers in
-`main.aux`. `audit_eq_numbering.py` is the shipped check for the label-name
-convention above. Later "our number" claims have to rest on that comparison,
-not on a script that is not here.
-
-## Step 2 — ground truth from the original (pixels)
-
-> **The text layer is unreliable for MATH** (`‖x‖ → II-xII`, `proof of → prool 01`, OCR
-> garbage materialising as phantom tag `(0)`). Never read formulas from it.
-> **But its right-margin TAG BAND is reliable** — that is what Step 3 exploits.
+Measure the tag band on this PDF (`scripts/probe_eq_tags.py --pdf`). The default cut is `x0 ≥ 0.74 × page width`. A real tag also has a gap of about 8 pt to the text on its left; an inline "(1)" does not.
 
 ```bash
-python <this-skill>/scripts/find_orig_page.py --pdf ORIG.pdf "Cayley transform"
-python <this-skill>/scripts/render_orig_strip.py --pdf ORIG.pdf 218 222 out.png --layout row
-python <this-skill>/scripts/probe_eq_tags.py --pdf ORIG.pdf
+python <this-skill>/scripts/find_orig_page.py --pdf ORIG.pdf "phrase"
+python <this-skill>/scripts/render_orig_strip.py --pdf ORIG.pdf FROM TO out.png --layout row
+python <this-skill>/scripts/textlayer_eqseq.py --pdf ORIG.pdf [--data-dir DIR]
+python <this-skill>/scripts/triangulate_eqnums.py --data-dir DIR [--strong]
 ```
 
-`find_page.py` and `dump_tags.py` are **not** in this repository. Search the
-translation PDF with the same `find_orig_page.py --pdf` call, and read tags
-from `probe_eq_tags.py` / `textlayer_eqseq.py`.
+`textlayer_eqseq.py` keeps bracketed tags whose closing mark may be `)`, `]`, or `}`, rejects a tag with a gap under 8 pt, and splits sections at the first arabic `(1)` on a section's start page. It needs the project's `_orig_struct.json` and `_ours_eqseq.json`. It writes `_textlayer_eqseq.json`. The vote reads those plus `_mineru_eqseq.json`. This skill does not generate B, C, or the "ours" JSON.
 
-`verify_sections.py` needs a project-supplied module `compare_eq_numbers`
-(`extract(pdf, xmin, pages)`), which is also **not** shipped. Until that module
-exists, do not run the script; use the aux check and the text-layer harvest.
-Its heading parser expects `\ChapterMacro{ROMAN}{title}` and
-`\SectionMacro{N}{title}` (`--chapter-cmd`, `--section-cmd`). One re-typeset
-book used `yoschapter` / `yossection`. It is not an ordinary `\section` parser.
+Folio offset is `index − folio`, measured on two body pages (`--offset`). Roman front matter does not follow it.
 
-Read the rendered image yourself. Tags sit flush right at a fixed x — measure
-once with `scripts/probe_eq_tags.py`. The default band is `x0 ≥ 0.74 · page_width`.
-A 439.4 pt page once measured `x ∈ [335, 400]`; an A4 page with 25 mm margins
-once measured `x ∈ [505, 530]`. Pass `--xmin` / `--band` with the number you
-measured. **A real tag also has a large horizontal gap to its left.**
+`verify_sections.py` compares one `CH.SEC` at a time. It needs a project module `compare_eq_numbers` with `extract(pdf, xmin, page_indices) -> {page, num}` (`page` 1-based), plus `--chapter-cmd` and `--section-cmd` for macros shaped like `\ChapterMacro{ROMAN}{title}`. It is not an ordinary `\section` parser.
 
-Page offset, when you print folios: measure `offset = index - folio` on two
-body pages (`--offset`). Do not reuse 16. One scanned book had index 322 ↔
-folio 306.
+## Fixes
 
-## Step 3 — source D: harvest the original's own tag band (usually decides the case)
+- Restore a missing numbered display as `equation` (or a `minipage` inside `equation` when the original numbered a prose condition).
+- Roman tags `(i)…(viii)` that sit between arabic numbers must not step the arabic counter. Use a starred environment and `\tag`. `\tag` in an unstarred environment still steps.
+- An unnumbered chapter introduction inherits the previous counter when the reset is hooked only to `\section`. Reset at the chapter start.
+- A display the original leaves unnumbered becomes `\[ \]`, and `\eqref` to it becomes prose. Confirm the next page too: the first tags may sit on the following folio.
+- After the label exists, `($1$)` becomes `\eqref{...}` only if every such literal in the section means that equation.
 
-`scripts/textlayer_eqseq.py` reads every word in the right-margin band and keeps only real
-equation tags. Three tricks make it dependable:
+`layer-diff` is usually a section boundary (the first `(1)` was unreadable, so tags were billed to the previous section), a tail lost at the next section's start page, a gap filter that rejected a tag sitting close to its display, or OCR that no longer matches. If the geometric OCR agrees with us, record it and stop.
 
-1. **Bracket tolerance** — OCR often reads the closing `)` as `}` or `]`:
-   `^\((\d{1,3}|[ivxlcdm]{1,6})(['\u2032\u2033\u2019\u201d"]{0,3})[)\]}][.,]?$`
-2. **Gap signature (`GAP_MIN ≈ 8 pt`)** — a real tag is pushed to the margin and is
-   separated from the text on its line by a wide gap. An inline cross-reference
-   ("Thus, by (1)") is flush against the prose and is **rejected**. This removes the
-   biggest class of false positives.
-3. **Run-based section assignment** — tags are collected globally in reading order
-   `(page, y)`; when a page begins a new section, the split point is the page's **first
-   arabic `(1)`** — tags before it belong to the previous section, tags from it on to the
-   new one. This kills **start-page contamination** (a section often begins mid-page, and
-   the previous section's tail shares that page) without needing the heading's y.
+## Close
 
-```bash
-python <this-skill>/scripts/textlayer_eqseq.py --pdf ORIG.pdf [--offset N] [--data-dir DIR]
-python <this-skill>/scripts/textlayer_eqseq.py --pdf ORIG.pdf VIII.5
-```
-
-`--data-dir` (default: the working directory) must already contain
-`_orig_struct.json` and `_ours_eqseq.json`. This skill does not generate them.
-`--xmin` overrides the `0.74 × page width` band.
-
-Then vote:
-
-```bash
-python <this-skill>/scripts/triangulate_eqnums.py --data-dir DIR
-python <this-skill>/scripts/triangulate_eqnums.py --data-dir DIR --strong
-```
-
-The four JSON files are project outputs. This repository does not include
-generators for `_orig_struct.json`, `_mineru_eqseq.json`, or `_ours_eqseq.json`.
-`textlayer_eqseq.py` writes `_textlayer_eqseq.json`.
-
-**Source D out-performs source B on prose-line tags.** On one scanned book it
-caught six sections (`I.7, IV.2, V.4, X.3, XII.4, XIII.7`) where the tag numbers
-a *condition/definition body* placed in the right margin — B had missed every
-one, and A agreed with B, so only D broke the tie.
-
-## Defect patterns this audit reliably catches
-
-| Pattern | Symptom in `main.aux` | Original evidence to look for |
-|---|---|---|
-| Numbered display flattened to inline text | `eq:VII.4.5 → 4` (whole section −1) | original shows the formula centred with a tag |
-| Inline text hard-codes a number | prose contains `($4$)` | the hard-coded number is the original's |
-| Chapter opening does not reset the counter | `eq:XI.0.1 → 15` (offset +14) | original prints (1),(2),(3) at the chapter head |
-| Original display left unnumbered, ours numbered | ours has numbers the original lacks | original page shows no tag (check the *continuation* page too!) |
-| Original used **roman** tags `(i)…(viii)` | labels `eq:….i` render as arabic (14)…(22) | original paginated with `(i)`, `(ii)`, … |
-
-> **Beware the mirrored error**: a chapter intro may *continue onto the next page*, where its
-> first numbered displays live. Judging "the intro has no tags" from its first page alone
-> produces a false defect (on one scanned book the chapter-intro tags of XIV.0
-> sat on the following folio). Always confirm the display is unnumbered in **both**
-> the print and the text layer before removing a number.
-
-## Fix recipes
-
-**Missing numbered display** — restore the display exactly as the original sets it:
-
-```latex
-\begin{equation}\label{eq:VII.4.4}
-U_{H} = (H - iI)(H + iI)^{-1} \quad \text{with the domain} \quad D(U_{H}) = D((H + iI)^{-1})
-\end{equation}
-```
-
-When the original's "display" is really a **prose condition** (a definition body), keep it in
-a `minipage` so it can carry a number without being treated as math:
-
-```latex
-\begin{equation}\label{eq:XIII.7.2}
-\begin{minipage}[b]{0.92\linewidth}
-$\lim\limits_{t \downarrow 0} t^{-1} \!\int_{d(x,y) \geqq \varepsilon} \!P(s,x,s+t,\dd y) = 0$
-for all positive constants $\varepsilon$ \\
-$(d(x,y) =$ the geodesic distance between two points $x$ and $y)$
-\end{minipage}
-\end{equation}
-```
-
-**Roman tags that must not consume the arabic counter** — the original's `(18)` → list
-`(i)…(viii)` → `(19)` proves the roman list is outside the arabic numbering. amsmath's `\tag`
-*increments* the counter, so use a **starred** environment, which has none:
-
-```latex
-\begin{align*}
-M _{g} ^{l} (\alpha h (g))& = \alpha M _{g} ^{l} (h (g)), \tag{i}\label{eq:VIII.5.i} \\
-...                                                                       \tag{viii}\label{eq:VIII.5.viii}
-\end{align*}
-```
-
-(`\tag*{x}` prints without parentheses; `\tag{x}` prints `(x)`.)
-
-**Chapter-head counter reset** — `\setcounter{equation}{0}` is usually hooked on the
-sectioning command only, so an unnumbered chapter intro inherits the previous chapter's
-counter. Reset at the chapter start (prefer a minimal line in the chapter file over editing
-the class, if the project has a "don't touch the .sty" rule).
-
-**Original display that is unnumbered** — change `\begin{equation}` to `\[ \]` and replace
-any `\eqref` to it with literal prose.
-
-**Hard-coded literal reference** — after adding the label, turn the literal into a real
-reference: `($1$)` → `\eqref{eq:X.3.1}`. (Check first that every occurrence of that literal in
-the section denotes the same equation.)
-
-## Tool limits — the 4 residual `layer-diff` cases were all benign
-
-Expect these, and verify rather than "fix" them:
-
-- **Section boundary across a page.** A section often starts mid-page; the split at the first
-  `(1)` can misfire when that `(1)` is unreadable (`(I}`) or on the next page, so the new
-  section's first tag is billed to the previous one. *Symptom: layer max = json max + 1 and
-  the extra tag sits on a page whose top line is the next section's heading.*
-- **Inherited boundary on the other side.** A section whose end page is the next section's
-  start can lose its tail tags.
-- **Gap filter too strict.** A genuine tag that sits close to the end of its display gets
-  rejected. *Symptom: layer max below both json and ours.* Cross-check json, which is free of
-  this filter.
-- **Under-extraction.** A word the OCR mangled so badly it no longer matches the regex.
-
-**In all four, source B (JSON, geometric) agreed with us** — which is exactly what the vote
-is for. Record them, explain the artifact, do not chase them.
-
-## Closing the loop
-
-After any fix: run the complete XeLaTeX build (root skill:
-`xelatex → xelatex → biber → xelatex → xelatex`, plus `texindy` with `LC_ALL=C`
-before the last pass when a `.idx` exists; not pdfLaTeX), confirm 0 errors and
-no `Reference … undefined` on the last log, re-check the aux against the label
-names, and re-run the 4-source vote until `CONFLICT` is empty. Then re-run the
-**project's** pagination-dependent tooling if it has an index rebaser. This
-skill does not ship `simulate_eq_numbers.py` or `rebase_index.py`.
-Equation-number changes *are* supposed to change `\eqref` output — that is the
-point — but **pagination will shift**, so index links must be rebased afterwards.
-
-Preserve the project's line endings: check with a byte-level test
-(`d.count(b'\r\n')` vs `d.count(b'\n') - d.count(b'\r\n')`) — many editors silently convert
-CRLF↔LF, and the project may require CRLF.
-
-## Bundled scripts
-
-All of these take `--pdf` (or `MT_ORIG_PDF`) where they open a book. None of
-them embed a path to a particular PDF.
-
-- `scripts/audit_eq_numbering.py` — Step 1, the exact internal check (`--aux`)
-- `scripts/find_orig_page.py` — fuzzy phrase search (`--pdf`, optional `--offset`)
-- `scripts/textlayer_eqseq.py` — **Step 3**: harvest the original's right-margin tag band
-  (bracket tolerance + gap filter + run-based section split); emits `_textlayer_eqseq.json`.
-  Needs project-produced `_orig_struct.json` and `_ours_eqseq.json` in `--data-dir`
-- `scripts/triangulate_eqnums.py` — the 4-source vote; consumes `_orig_struct.json`
-  (source B), `_mineru_eqseq.json` (C), `_ours_eqseq.json` (A), `_textlayer_eqseq.json` (D).
-  Those inputs are not generated here
-- `scripts/probe_eq_tags.py` — measure the right-margin tag band (`--pdf`, optional `--xmin`)
-- `scripts/render_orig_strip.py` — render the original's tag band (`--pdf`, optional `--offset`, `--band`)
-- `scripts/verify_sections.py` — section-bounded comparison. **Does not run** until the
-  project supplies `compare_eq_numbers.extract`. Not a general `\section` parser
-
-Not in this repository: `simulate_eq_numbers.py`, `find_page.py`, `dump_tags.py`,
-`compare_eq_numbers.py`.
+Complete XeLaTeX build. Last log: 0 errors, no undefined references. Re-check the aux and the vote until `CONFLICT` is empty. Equation numbers are supposed to change `\eqref`; pagination moves, so rerun the project's index rebaser if it has one. This skill does not include that rebaser. Keep each file's existing newline.

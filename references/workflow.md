@@ -50,8 +50,8 @@ For a new project:
   untouched copy, and compile the unchanged template as a baseline;
 - if the user did not supply template files, copy the skill's bundled
   `assets/mathtranslations-translation-template.tex` and `assets/logo.pdf`
-  into the project for the legacy ctexart variant, or the maintained
-  `mathtranslation.cls` + `logo.pdf` for the current ctexbook variant;
+  for the ctexart template, or use the book project's `mathtranslation.cls`
+  plus `logo.pdf` for the ctexbook class (the class is not bundled here);
 - otherwise choose a Unicode-capable Chinese TeX setup appropriate to the
   environment;
 - keep source assets and generated build artifacts separate;

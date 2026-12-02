@@ -1,45 +1,18 @@
 ---
 name: latex-bookmark-anchor-audit
 description: >
-  Audit and repair the PDF bookmark / TOC hyperlink anchors of a LaTeX document, so that
-  clicking an entry actually lands on that heading. Use when readers report that bookmarks
-  or the table of contents "jump to the wrong place", when star-numbered headings
-  (`\subsection*{...}`, `\section*{...}`, `\chapter*{...}`) are paired with
-  `\addcontentsline`, when TOC entries appear in the wrong order or are missing, or when a
-  translation must be checked for "every section has an exercises booklet entry". Covers the
-  root cause (starred headings create NO hyperref anchor), the critical
-  `\phantomsection` ordering trap that silently offsets destinations by one page, how to
-  detect a borrowed anchor in `.toc`, the PyMuPDF verification loop, and the
-  idempotent normalisation script for mixed legacy spellings.
+  Repair PDF bookmark and TOC anchors so a click lands on the heading. Use when a
+  bookmark jumps to the wrong place, when a starred heading is paired with
+  \addcontentsline, or when every section should have an exercises entry. The cause
+  is that a starred heading creates no hyperref destination.
 agent_created: true
 ---
 
-# Audit & repair PDF bookmark / TOC anchors
+# Bookmark anchors
 
-## Symptom → root cause
+A starred heading (`\subsection*{习题}`, `\section*{Bibliographie}`) does not call `\refstepcounter` and defines no destination. The following `\addcontentsline` inherits `\@currentHref`, so the `.toc` stores a borrowed anchor (`theorem.5.20`) while the printed page is still right.
 
-**Symptom.** In the PDF, clicking a bookmark (or the same entry on the TOC page) jumps to an
-unrelated location — a theorem, a proof, the previous subsection — even though the *page
-number printed in the TOC looks correct*.
-
-**Root cause.** A **starred** heading (`\subsection*{习题}`, `\section*{Bibliographie}`, …)
-is typeset with the `\@sect`-star variant: it calls neither `\refstepcounter` nor hyperref's
-anchor machinery, so **it defines no destination**. The `\addcontentsline` that follows
-therefore inherits whatever `\@currentHref` was set last — normally the anchor of the
-preceding theorem / proof / subsection. hyperref then writes that foreign anchor into the
-`.toc` as the 4th field of `\contentsline`:
-
-```
-\contentsline {subsection}{\numberline {}习题}{253}{theorem.5.20}     % <-- borrowed anchor
-```
-
-The printed page (`253`) is right because `\addcontentsline` samples `\thepage` at that
-moment; only the destination is wrong. This makes the defect easy to miss in a text-only
-review.
-
-## Fix
-
-Give the heading its own destination with `\phantomsection`. Canonical three-line form:
+Canonical order:
 
 ```latex
 \subsection*{习题}
@@ -47,91 +20,31 @@ Give the heading its own destination with `\phantomsection`. Canonical three-lin
 \addcontentsline{toc}{subsection}{习题}
 ```
 
-### ★ The ordering trap (cost: 20 of 63 entries off by one page)
+`\phantomsection` comes **after** the heading. Before it, a heading that moves to the next page leaves the anchor on the previous page. The TOC page stays correct; the bookmark is one page early.
 
-`\phantomsection` **must come AFTER the starred heading**, not before.
+A healthy `.toc` anchor for this case looks like `section*.N`. `theorem.*`, `proof.*`, `subsection.*`, `paragraph*.*` are borrowed.
 
-- `\phantomsection` → `\subsection*{...}` → `\addcontentsline` : **WRONG**
-- `\subsection*{...}` → `\phantomsection` → `\addcontentsline` : **correct**
+These shapes all become the three lines above. Absorb a `\phantomsection` that already sits immediately above the block, so a second run does not double it. No normaliser is bundled; edit the block, or have the project run its own idempotent rewrite and check that a dry run reports nothing left to change.
 
-Why: `\phantomsection` records the current position immediately. If the subsequent
-`\subsection*` happens to trigger a page break (the heading is pushed to the next page), the
-anchor stays on the *old* page while `\addcontentsline` samples `\thepage` on the *new*
-page. Net effect: TOC page number correct, bookmark destination one page early — a
-maddening, intermittent, ~30 %-of-entries bug. Verified by rendering the target page and
-finding the heading there while the bookmark pointed at the previous page.
+| Shape | Missing |
+| --- | --- |
+| Starred heading, then `\addcontentsline` | The anchor |
+| Starred heading alone | Anchor and TOC entry |
+| `\begin{center}\textbf{...}\end{center}` | Anchor, TOC entry, and the heading command |
+| `\addcontentsline` with no heading | Anchor and the heading |
+| Heading and `\addcontentsline` on one line | The anchor; split into three lines |
 
-## Detecting the bad state
+Where every section ends in an exercises booklet, the number of those blocks equals the number of `\section` in the chapter. A gap is a booklet whose heading was never set. Check the original before adding one.
 
-`.toc` (or the `chapters/*.toc` written per chapter) is the ground truth. A healthy
-starred-heading entry ends with an anchor of the form `section*.N` (hyperref's
-`\Hy@MakeCurrentHrefAuto{section*}` counter). Anything else is borrowed:
-
-```
-grep 'contentsline {subsection}{习题}' main.toc
-```
-
-Bad anchors seen in the wild: `theorem.*`, `proof.*`, `subsection.*`, `subparagraph*.*`,
-`paragraph*.*`. Good: `section*.N`.
-
-## Normalising mixed legacy spellings (idempotent)
-
-A real book migrates through several conventions. All of these must collapse to the
-canonical form — collect every heading block and rewrite it as a unit:
-
-| form | what it looks like | missing |
-|---|---|---|
-| A | `\subsection*{习题}` + `\addcontentsline` | anchor |
-| B | `\subsection*{习题}` alone | anchor + TOC entry |
-| C | `\begin{center}\textbf{习题}\end{center}` | anchor + TOC entry + consistent styling |
-| D | a bare `\addcontentsline` with **no visible heading at all** | anchor + the heading itself |
-| E | `\subsection*{习题}\addcontentsline{...}` on one line | anchor |
-
-Write one script that: (1) locates blocks over all five forms; (2) **absorbs an immediately
-preceding `\phantomsection` into the block** so re-running never doubles it; (3) emits the
-canonical three lines; (4) splits form E into three lines. Then assert idempotency by
-re-running in dry mode and expecting `0 rewritten`.
-
-Also cross-check the *count*: for a book where every section ends with an exercises
-booklet, `#(exercises blocks)` must equal `#(\section)` per chapter. A mismatch exposes a
-whole booklet whose heading was never typeset (check the original book for an `Exercises`
-line before assuming it is intentional).
-
-## Verification loop (PyMuPDF)
+## Check
 
 ```python
 import pymupdf
-doc = pymupdf.open('main.pdf')
-toc = doc.get_toc(simple=False)      # [level, title, page, dest]
+toc = pymupdf.open("main.pdf").get_toc(simple=False)  # level, title, page, dest
 ```
 
-- Compare each booklet bookmark against its `.toc` entry. Measure this book's
-  offset: on a body page, printed folio `F` and 0-based index `I` give
-  `offset = I - F`. One book satisfied `正文印刷页 = PDF 物理页 − 18`; that is
-  not a default. Roman front matter does not follow the Arabic offset. Report
-  every mismatch with the value you measured.
-- `bookmarksnumbered=true` means bookmark titles carry the number (`7.7 Galois 理论应用简述`),
-  so match with `in`, not `==`.
-- Levels should mirror the sectioning: chapter → 1, `\section` → 2, `\subsection` and the
-  exercises booklet → 3.
-- The `dest['to']` point is in **PDF native coordinates (origin bottom-left)**; y ≈ 727 on
-  A4 means ~114 pt from the top, i.e. the heading area — not the page bottom.
+Measure this book's offset on a body page (`offset = index − folio`). Compare bookmark page with printed page plus that offset. `bookmarksnumbered` titles contain the number, so match with `in`. Chapter is level 1, `\section` is 2, `\subsection` and the exercises booklet are 3. A working destination has a real page. `dest["to"]` is PDF coordinates, origin at the bottom left; on A4 a heading sits near the top, not the bottom.
 
-A clean run reads: *N entries in `.toc` / N bookmarks / 0 mismatches / 100 % `section*.N`*.
+Write the edit to a file rather than a `python -c` one-liner. Keep the file's existing newline (`\r\n` if that is what it had). Then the complete XeLaTeX build from the root skill: one pass still shows the old anchor. If a viewer holds `main.pdf`, the write fails; close it.
 
-## Environment
-
-This skill ships no script. The checks below are the method.
-
-- **Never inline LaTeX regexes in a `bash -c "python -c ..."` one-liner.** Backslash
-  collapsing silently turns `\\section\{` into a non-matching pattern and the script reports
-  "0 sections" instead of failing. Write the script to a file and run the file.
-- Preserve the source line ending when rewriting: read bytes, decide the separator from
-  `raw.count(b'\r\n')`, and join with that separator. Do not require every file to be CRLF;
-  some files in one tree are CRLF and others are LF.
-- Rewriting `.toc`-producing sources requires the complete build from the root skill
-  (`xelatex → xelatex → biber → xelatex → xelatex`, XeLaTeX, not pdfLaTeX; `texindy`
-  with `LC_ALL=C` before the final pass only if a `.idx` exists). A single pass still
-  shows stale anchors. `tools/build.sh` is not in this repository.
-- If `main.pdf` is open in a reader, the final `xdvipdfmx` step fails with a write lock;
-  close the viewer first.
+This skill ships no script.
