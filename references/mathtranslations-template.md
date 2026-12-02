@@ -4,15 +4,15 @@ Read this reference when the user supplies or requests a MathTranslations-style
 LaTeX template. There are two related templates in circulation, and they are
 **not** interchangeable:
 
-- **Current (use this for book projects):** `mathtranslation.cls` — a
-  `ctexbook`-based class with real `\chapter`/`\section`/`\subsection`
-  hierarchy, a public build/cover/bibliography interface, and biblatex+biber
-  bibliography. This is what the user's translation projects actually use.
-- **Legacy (reference only):** `mathtranslations-translation-template.tex` —
-  the older single-file `ctexart` template (numbering by subsection,
-  `exercises`/`answers`/`longproof`, local `mybibliography`). The skill still
-  bundles this file under `assets/` as a historical reference; prefer the
-  maintained `mathtranslation.cls` for new work.
+- **Current book path:** `mathtranslation.cls` v3.x — a `ctexbook`-based
+  class with real `\chapter`/`\section`/`\subsection` hierarchy, a public
+  cover/contents/bibliography interface, and biblatex loaded by the class.
+  The class is maintained in the book project and is not bundled here.
+- **Bundled ctexart template:** `assets/mathtranslations-translation-template.tex`
+  and `assets/logo.pdf`. This is the authorized single-file template
+  (subsection numbering, `exercises` / `answers` / `longproof`, local
+  `mybibliography`). It stays in this repository. Use it when the project is
+  that template; do not delete it or treat it as a stand-in for the class.
 
 The class file is maintained by the user (canonical copy lives in the user's
 template directory), so inspect the *supplied* `mathtranslation.cls` instead of
@@ -24,8 +24,9 @@ Keep two priorities separate:
 
 1. the source book or paper PDF is the highest authority for content, formulas,
    structure, and displayed numbering;
-2. the supplied `mathtranslation.cls` is the highest authority for typesetting
-   when the user has selected this template;
+2. the selected template is the authority for typesetting: the supplied
+   `mathtranslation.cls` for a ctexbook project, or the bundled
+   `assets/mathtranslations-translation-template.tex` for the ctexart template;
 3. OCR, MinerU Markdown, or extracted TeX is a working draft only.
 
 If source numbering conflicts with the template counters, adapt counters or
@@ -233,9 +234,11 @@ figure caption `Fig. N.M` from an explanatory paragraph that merely begins with
 ## Adoption Procedure
 
 1. Keep an untouched copy of the supplied `mathtranslation.cls` for comparison.
-2. If no class is supplied, copy the maintained `mathtranslation.cls` (and
-   `logo.pdf`) into the project; never edit the class in place for project
-   specifics — use `main.tex` and a `mycommand`-style preamble.
+2. If no class is supplied, ask for the book project's `mathtranslation.cls`.
+   For the single-file ctexart template, copy
+   `assets/mathtranslations-translation-template.tex` and `assets/logo.pdf`.
+   Do not edit those bundled masters. Project-specific changes belong in the
+   copies, in `main.tex`, or in a `mycommand`-style preamble.
 3. Compile the unchanged project once to establish a baseline.
 4. Replace all cover metadata and keep the `\Translator 翻译及重排` credit line.
 5. Import the source structure; remap counters (above) to match the edition.

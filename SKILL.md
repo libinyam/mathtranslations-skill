@@ -22,9 +22,10 @@ the source, and maintained as a real LaTeX project.
    default and clearly record the issue; apply a correction only when the user
    requests it or reliable evidence resolves it.
 5. Separate content authority from presentation authority. The source PDF
-   governs mathematical content; when the user chooses the MathTranslations
-   template, `mathtranslations-translation-template.tex` governs typesetting
-   conventions.
+   governs mathematical content. Typesetting follows the template in use: a
+   supplied `mathtranslation.cls` (ctexbook v3.x; not in this repository), or
+   the bundled single-file template
+   `assets/mathtranslations-translation-template.tex` (ctexart).
 
 ## Prepare The Project
 
@@ -45,17 +46,17 @@ the source, and maintained as a real LaTeX project.
   it, use its public interface (`\makecover`, `\frontmatter`, `\makecontents`,
   `\makebibliography`, `\printterminology`) and the complete build below.
   biblatex is loaded by the class from `BibStyle`/`BibFile` options, so only
-  call `\addbibresource` — never `\usepackage{biblatex}`. The older single-file
-  `mathtranslations-translation-template.tex` (ctexart) is bundled under
-  `assets/` as a legacy reference only.
-- This repository does not ship `mathtranslation.cls`, `tools/build.sh`,
-  `tools/figcrop.py`, or `tools/rewire_figures.py`. Those live in the user's
-  book project. If the user selects the current class but does not supply it,
-  ask for that project's class file; do not invent one, and do not treat the
-  legacy `assets/mathtranslations-translation-template.tex` as the current
-  class. For the legacy variant only, copy
-  `assets/mathtranslations-translation-template.tex` and `assets/logo.pdf`
-  into the project. Keep the bundled masters unchanged; edit the project copies.
+  call `\addbibresource` — never `\usepackage{biblatex}`. The single-file
+  ctexart template is the bundled file in the next item; it is not this class.
+- This repository includes the authorized ctexart template
+  `assets/mathtranslations-translation-template.tex` and `assets/logo.pdf`.
+  It does not include `mathtranslation.cls`, `tools/build.sh`,
+  `tools/figcrop.py`, or `tools/rewire_figures.py`; those live in the book
+  project. If the user wants the ctexbook class and did not supply it, ask
+  for that file. Do not invent a class, and do not substitute the bundled
+  ctexart template for it. For the single-file ctexart variant, copy the
+  bundled template and logo into the project. Keep the bundled masters
+  unchanged; edit the copies.
 - If the user supplies a newer template, prefer that version after comparing
   its contract with the bundled baseline and recording any meaningful changes.
 - Build a small project glossary before translating substantial text. Reuse
@@ -169,9 +170,8 @@ Verification is part of the translation, not an optional final polish.
 ## Specialized skills
 
 `skills/` holds twelve skills. Read the matching `SKILL.md` when the condition
-in the table is true, then return to this file for the source-of-truth and
-complete-build rules. A skill whose named scripts are not in this repository
-is a method only: do not invent the missing files.
+in the table is true, then return here for the source-of-truth and
+complete-build rules.
 
 | When | Read |
 | --- | --- |
@@ -188,15 +188,7 @@ is a method only: do not invent the missing files.
 | A folder of existing math PDFs needs y-precise bookmarks | `skills/math-pdf-bookmark/SKILL.md` |
 | A scan has no text layer and needs OCR plus bookmarks | `skills/pdf-scanned-ocr-bookmark/SKILL.md` |
 
-Scripts that are **not** in this repository, despite being named by those skills:
-
-- `math-pdf-bookmark` and `pdf-scanned-ocr-bookmark` ship no `scripts/` directory. `tlbmk.py`, `build_t1.py`, `diag.py`, `verify.py`, `worklist.py`, `ocr_batch.py`, `winocr.ps1`, `render_pages.py`, and the other pipeline names in those files are absent.
-- `latex-eq-numbering-audit` does not include `simulate_eq_numbers.py`, `find_page.py`, `dump_tags.py`, or `compare_eq_numbers.py`. `scripts/verify_sections.py` imports `compare_eq_numbers` and exits until the project supplies that module.
-- `latex-ocr-math-defect-audit` does not include `scan_ocr4.py`. The bundled scanners are `mathaudit.py`, `fnaudit.py`, `fndump.py`, and `fnshow.py`.
-- `latex-array-diagram-audit`, `latex-bookmark-anchor-audit`, and `mathtranslation-cls-v31-upgrade` ship no scripts.
-- `latex-display-layout-audit` mentions `rebase_index.py`. That file is not here. If the book project has an index rebaser, run the project's script after pagination changes.
-
-The other `scripts/` directories under `skills/` are bundled. Run them with arguments from that skill; they take the project directory, a PDF path, or an environment variable. They do not embed a machine path or another book's page offset.
+Run a bundled script from that skill's `scripts/` directory, with the project path, PDF, or environment variable the skill names. A script named in a skill but absent from that directory belongs to the book project; do not invent a substitute.
 
 ## Report The Result
 

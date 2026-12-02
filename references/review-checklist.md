@@ -4,8 +4,8 @@ Use three distinct passes. Combining them encourages the reviewer to notice
 fluent Chinese while missing a mathematical or structural defect.
 
 Load the specialized skill named on an item before closing that item. The
-map is also in the root `SKILL.md`. A skill that names scripts this repository
-does not contain is a method only; do not invent those files.
+map is in the root `SKILL.md`. A script named there but missing from that
+skill's `scripts/` directory belongs to the book project.
 
 ## Pass 1: Chinese And Terminology
 

@@ -1,382 +1,67 @@
 ---
 name: mathtranslation-build-verify
-description: "Compile and visually verify a LaTeX document and prove the result is correct rather than merely error-free. Use when a .tex or .cls change must be validated, when diagnosing a LaTeX error, when choosing or verifying a font or typography change, or when you need to inspect a built PDF's pages, cross-references, TOC, or terminology index. The complete build for mathtranslation.cls (ctexbook v3.x) is XeLaTeX: xelatex, xelatex, biber, xelatex, and a final xelatex, with texindy (C locale) inserted before that final pass only when a .idx exists. Also covers the non-ASCII -output-directory trap, log decoding, both error patterns under -file-line-error, rendering pages for inspection, and glyph-level measurement."
+description: "Compile a LaTeX document and prove the PDF is right, not merely that the log is quiet. Use when a .tex or .cls change must be validated, when diagnosing an error, or when checking fonts, cross-references, the TOC, or the terminology index. The complete build is XeLaTeX: xelatex, xelatex, biber, xelatex, xelatex, with texindy in the C locale before the final pass only if a .idx exists."
 ---
 
-# Build and verify a LaTeX document
+# Build and verify
 
-This skill checks a build. It does not ship `mathtranslation.cls` or
-`tools/build.sh`. Those belong to the book project.
-
-## Discover the toolchain
-
-Do not hard-code a TeX or Python install path.
-
-- `xelatex`, `biber`, and `texindy` come from `PATH`. If they are not on
-  `PATH`, set `TEXLIVE_BIN` to the TeX Live `bin` directory. The driver
-  `scripts/build_and_check.py` checks both `xelatex` and `xelatex.exe` there.
-- Python is whatever `python` resolves to. PDF inspection needs `pymupdf`
-  (`import pymupdf`). Install it into that environment; do not assume a
-  particular managed interpreter.
-- Probe the shell you actually have. Some agent sandboxes lack `grep` or
-  refuse `cmd.exe`. A Python driver is the portable path for the build.
-- On Windows PowerShell 5.1 there is no `&&`. `Set-Content` can write GB2312
-  or a UTF-8 BOM and corrupt a `.tex` file. Write project text with the
-  editor or with Python (`utf-8`, no BOM), and preserve the file's existing
-  newline. Do not treat those Windows traps as facts about every machine.
-- Whether you can see a rendered PNG depends on the running model, not on a
-  fixed tool. Try one `Read` of a page image. If it is refused, say so and
-  fall back to text and geometry. Do not claim a visual check you did not do.
-- TeX logs are not reliably UTF-8. When parsing in Python, if the first two
-  bytes are `FF FE` or `FE FF`, decode as UTF-16; otherwise decode as UTF-8
-  with replacement. Mojibake of CJK in the log is harmless; judge the page.
-
-## Complete build
-
-For `mathtranslation.cls` (ctexbook v3.x) the engine is XeLaTeX, not pdfLaTeX.
-This is the same sequence as the root skill, `references/workflow.md`, and the
-review checklist:
-
-```text
-xelatex → xelatex → biber → xelatex → xelatex
-```
-
-If `<job>.idx` exists, insert `texindy` immediately before the final
-`xelatex`. `texindy` is Perl and dies on a UTF-8 locale (`exit 2`, no `.ind`
-written). Force the C locale for that step only:
-
-```text
-LC_ALL=C LANG=C LC_CTYPE=C texindy -M texindy -I xelatex -C utf8 <job>.idx
-```
-
-Skipping `texindy` does not error. LaTeX silently reuses the previous `.ind`,
-so the printed index keeps stale or `??` page numbers. Treat a missing index
-step as a silent-corruption bug. Omit `biber` when there is no `.bcf`, and
-omit `texindy` when there is no `.idx`.
-
-Judge success on the **last** `xelatex`, not the first (`Citation undefined`
-on pass 1 is normal).
-
-`-file-line-error` is what makes `./file.cls:69: message` appear. Keep it.
-Do not use `-halt-on-error` while diagnosing: you want every error in one run.
-
-`bash tools/build.sh full` is the book's driver only when that file exists and
-implements this sequence. This skill does not contain it. Otherwise:
+This skill does not ship `mathtranslation.cls` or `tools/build.sh`. Use the book project's driver when it runs the sequence below. Otherwise:
 
 ```bash
 python <this-skill>/scripts/build_and_check.py <project_dir>
 ```
 
-The job name defaults to `main` (`MT_JOB` overrides it). The script prints a
-verdict, writes `_build_report.txt`, and exits non-zero if any counter is
-non-zero.
+`xelatex`, `biber`, and `texindy` come from `PATH`, or from `TEXLIVE_BIN`. The job name defaults to `main` (`MT_JOB`). Python is whatever `python` resolves to; PDF inspection needs `pymupdf`.
 
-### The index warning is not proof the index is stale
+## Complete build
 
-The `imakeidx` warning "Remember to run xelatex again after calling texindy"
-is timestamp-based and fires on every build, because each `xelatex` rewrites
-`<job>.idx` and makes it newer than `<job>.ind`. Settle it by content: hash
-the `.idx`, rerun `texindy` (C locale), hash the `.ind`. If that hash is
-unchanged, the index already matches. Do not loop on the warning.
+XeLaTeX, not pdfLaTeX. Same sequence as the root skill:
 
-### Do not pass `-output-directory` when the project path is non-ASCII
-
-`xelatex -output-directory` with a non-ASCII path can fail before any work
-(`I can't write on file main.log`) because TeX puts that path in the
-environment. Build with the working directory set to the project and no
-`-output-directory` flag. The flag is also a staleness trap: the PDF and aux
-move, while `bookmark` / `.out` can stay behind, so the new PDF embeds an old
-bookmark tree.
-
-### Do not inline a regex through the shell
-
-A heredoc or `python -c` wrapped by some agent shells strips a backslash, so
-`\\hypertarget` becomes a broken pattern and a correct grep reports 0. Write
-the script to a file. The same stripping makes a pattern you just proved on
-disk look broken when typed inline.
-
-## Scan the log
-
-`scripts/build_and_check.py` already counts the patterns below on the **last**
-`<job>.log`. The PowerShell fragment is only an illustration for a Windows
-shell; the log to read is that final log, not an intermediate pass. On other
-systems use `grep -cE`.
-
-```powershell
-$t = [System.IO.File]::ReadAllText("$d\main.log", [System.Text.Encoding]::GetEncoding(28591))
-$ls = $t -split "`r?`n"
-"errors: "   + ($ls | Where-Object { $_ -match '^! ' -or $_ -match ':\d+: ' }).Count
-"overfull: " + ($ls | Where-Object { $_ -match '^Overfull \\hbox' }).Count
-"missing char: " + ($ls | Where-Object { $_ -match 'Missing character' }).Count
-$ls | Where-Object { $_ -match 'undefined|Output written' }
+```text
+xelatex → xelatex → biber → xelatex → xelatex
 ```
 
-A clean verdict looks like: `LaTeX Error` = 0, `Overfull/Underfull \hbox` = 0,
-`Missing character` = 0, `Font shape ... not available` = 0, `undefined` = 0 on the last pass.
+If `<job>.idx` exists, insert this immediately before the final `xelatex`. `texindy` exits 2 on a UTF-8 locale and then LaTeX silently reuses the old `.ind`:
 
-> **TRAP — `grep -c '^! '` is NOT a sufficient error check.** Under `-file-line-error`
-> (which you are told to keep above) most errors are printed as
-> `./chapters/ch04.tex:665: Missing } inserted.` — **no leading `!`**. A build that
-> returns non-zero and shows a *real* error can therefore still report
-> `grep -c '^! ' main.log` == 0, and you will declare it clean. This has silently
-> hidden a genuine `Missing } inserted.` for several rounds in a real project.
-> **Always grep BOTH patterns** — `grep -cE '\.tex:[0-9]+:' main.log` *and*
-> `grep -c '^!' main.log` — and require both to be 0. `-file-line-error` is the
-> whole reason the `^! ` form stops being reliable, so the two go together.
-
-`Missing character` is the one to take seriously with `fontset=none`: it means a CJK font was
-never assigned (`\setCJKsansfont` / `\setCJKmonofont` missing) and text silently vanished.
-
-> **TRAP — `Font shape … undefined` can hide a silent *emphasis* failure.** TeX substitutes silently
-> and warns only **once per shape**, so a build reporting `errors: 0` can still be typesetting
-> something wrong. Concrete case (AJbook.cls): `\theorembodyfont{\fangsong}` puts every
-> theorem / lemma / proposition / **definition** body in FandolFang — which ships **no bold face**.
-> A CJK `\textbf{…}` inside such a body is therefore typeset at *normal* weight with no error at all;
-> the only trace is one line,
-> `LaTeX Font Warning: Font shape 'TU/FandolFang-Regular(0)/b/n' undefined`, and the defined term
-> ends up visually indistinguishable from its surrounding text.
-> **Fix by convention, not by adding a font:** in these bodies use `\emph` — under ctex it maps CJK to
-> 黑体 (`FandolHei-Bold`) and does emphasise. **Verify by font name, never by eye:** read the span out
-> of the PDF and assert the family —
-> `for l in page.get_text("dict")["blocks"]…: [s["font"] for s in l["spans"]]` — `FandolHei-Bold`
-> means emphasised, `FandolFang-Regular` means the emphasis was dropped. Cheap sweep: for each
-> fangsong-bodied environment, list every `\textbf` / `\emph` / `\bfseries` whose argument contains
-> CJK (`[\u4e00-\u9fff]`), then check those spans in the rendered PDF.
-
-## Visual verification (mandatory before reporting success)
-
-Write a small script and run it with the project Python (`pymupdf` installed):
-
-```python
-import os, pymupdf
-d = r"<dir>"
-doc = pymupdf.open(os.path.join(d, "main.pdf"))
-out = os.path.join(d, "_verify"); os.makedirs(out, exist_ok=True)
-print("pages", doc.page_count)
-for i in [0, 1, 2, doc.page_count - 1]:          # cover / body / TOC / last page
-    doc[i].get_pixmap(dpi=110).save(os.path.join(out, "page%02d.png" % (i+1)))
-    print("=== page", i+1, "==="); print(doc[i].get_text().strip())
+```text
+LC_ALL=C LANG=C LC_CTYPE=C texindy -M texindy -I xelatex -C utf8 <job>.idx
 ```
 
-Then `Read` the PNGs — **only if the probe above showed the running model is multimodal**; on a
-text-only model see the environment facts instead of pretending to look. Check, at minimum:
+Omit `biber` when there is no `.bcf`, and `texindy` when there is no `.idx`. Judge the **last** `xelatex`. Keep `-file-line-error`. Do not pass `-output-directory` when the project path is non-ASCII (`I can't write on file main.log`); build with the working directory set to the project.
 
-- **Cover**: title, author, logo actually resolved (not the `LOGO` placeholder box), imprint line.
-- **TOC**: `第 X 章` prefix on numbered sections and `附录 X` after `\appendix`.
-- **Terminology index** (last page): rows present and page numbers filled (not `??`).
-- **Cross-references**: `\autoref` / `\eqref` render as `引理1.1.1` / `式(1)`, never `??`.
+The `imakeidx` reminder to run xelatex again is timestamp noise: each pass rewrites `.idx`. Hash `.idx`, rerun `texindy`, hash `.ind`. An unchanged `.ind` hash means the index already matches.
 
-Also compare page count against a pre-change backup to catch a silently dropped section.
+The `.ind` name must be the one the log inputs (`(./main-main.ind` for the default index under `imakeidx`). A file written to another name is never read, and the printed index stays stale.
 
-## Typography / font changes: decide with a probe, then measure
+## Log
 
-Never argue a font pairing from intuition. Two cheap techniques:
+Count both patterns on the last log. Under `-file-line-error`, `./ch04.tex:665: Missing } inserted.` has no leading `!`.
 
-**A. Variant probe.** Write a throwaway `.tex` that renders the *same* string under each candidate
-font command on a single page, compile once, then rasterise a **cropped, magnified** region —
-`get_pixmap(matrix=pymupdf.Matrix(z, z), clip=pymupdf.Rect(...))` with `z` around 5. A full page at
-100 dpi is far too small to judge stroke weight or 衬线 details. Locate the crop with
-`page.search_for("<marker>")` rather than guessing coordinates. Pick from the image, *then* edit the
-real class, then re-verify the real document.
+- `^! ` and `\.(tex|cls):[0-9]+:` — both must be 0
+- `Missing character` — 0. With `fontset=none` this is a vanished glyph
+- `undefined` on the last pass — 0
+- `Font shape ... undefined` — a CJK `\textbf` inside a FandolFang theorem body falls back to regular weight. Use `\emph`. Confirm the span font in the PDF (`FandolHei-Bold` versus `FandolFang-Regular`), not by eye
 
-**B. Measure the rendered result.** `page.get_text("rawdict")` returns a bbox per glyph, which turns
-"did the punctuation backspace survive the font swap?" into a number instead of an opinion:
+`Overfull` / `Underfull` are reported. They are not a substitute for the checks above.
 
-```python
-for b in pg.get_text("rawdict")["blocks"]:
-    for l in b.get("lines", []):
-        cs = [(c["c"], c["bbox"]) for s in l["spans"] for c in s["chars"]]
-        # cs[i][1][2] = right edge of glyph i ; cs[i+1][1][0] = left edge of the next one
-```
+## PDF
 
-The bbox is the **advance box, not the ink** — for a full-width CJK glyph it is the whole em
-(a Fandol 「：」 measures 11.96 pt at 12 pt). So compare like with like, and compare the same
-measurement before/after the change. Useful consequence: Fandol's Song and Hei share punctuation
-metrics, so a spacing constant tuned for 宋体 still holds after switching to 黑体.
+Render a few pages (cover, a body page, contents, last page) and read the text with `pymupdf`. If the running model cannot view the PNG, say so and use `get_text` and font names. Check that the logo resolved, contents entries are numbered, cross-references are not `??`, and the terminology index has page numbers.
 
-## Reducing Overfull boxes in a narrow text block (115 mm / 327.4 pt)
+Bookmarks: a starred heading plus `\addcontentsline` borrows the previous anchor unless `\phantomsection` sits **after** the heading. The `bookmark` package can stop rewriting `.out` under XeLaTeX; delete `.out`, rebuild, and confirm it returns. `\printindex` needs `\cleardoublepage\phantomsection` before it. Details are `latex-bookmark-anchor-audit`. Verify with `doc.get_toc()`, not only with `main.out`.
 
-Long display formulas from a printed book rarely fit a 115 mm measure. Work **measurement-driven**,
-never by character count — math width is not linear in characters.
+## Displays that overflow
 
-1. **Measure every display row in pt.** Write a probe `.tex` that `\sbox`es each row in
-   `\ensuremath{\displaystyle ...}` and emits `\typeout{MEAS|tag|\the\wd\mb}`; compile once
-   (`-no-pdf`) and parse `MEAS|...|NNN.NNpt`. The probe preamble must mirror the real one
-   (fontspec + `unicode-math` + `mathtools`), and must define any project-local macros the rows
-   use, or the recovered width is garbage.
-2. **Drive the breaker from those widths.** A row wider than the measure gets split at a top-level
-   relation sign (`=`, `\le`, `\to`, …), preferring the last sign that keeps the first piece
-   inside budget. Prefer breaking a *whole display* by wrapping it in `aligned`; a row already
-   inside `align*`/`aligned` gets an extra `\\` + `&` continuation row.
-3. **`aligned` computes ONE column width from the widest cell-1.** If one row puts a long
-   expression before its first `&`, every other row's cell-2 is pushed right by that width and the
-   whole block overflows even when each row measured alone fits. Fix: keep cell-1 empty — every
-   row is written `&<content>`.
-4. **`\label`/`\tag` stay OUTSIDE the `aligned`**; strip them before splitting and re-attach.
-5. Iterate: recompile → re-measure → re-split. Guard every iteration with a `\label`→number
-   snapshot diff so re-typesetting can never silently renumber equations.
-6. Expect a residual tail in shapes that resist mechanical splitting: side-by-side `cases`, already
-   balanced `multline*`, and prose-in-display. Judge those individually; pushing them to zero moves
-   the text further from the source layout than it is worth.
+Measure each row (`\sbox` + `\the\wd`, preamble matching the document). Split a row wider than the measure at a top-level relation. In `aligned`, one wide cell before the first `&` widens the column for every row; put the content after `&`. Keep `\label` and `\tag` outside the split, and diff the aux numbers so a rebreak cannot renumber equations.
 
-## PDF bookmarks (the `.out` file): verify from the built PDF, never only from `main.out`
+## Traps that change the diagnosis
 
-`hyperref` writes the bookmark tree to `main.out`; the PDF embeds it. Three failure modes bite here:
+- `&` at end of line inside `aligned`, with `mathtools` loaded, dies as `Missing control sequence inserted` when the cell later has a top-level operator. Write `&<content>` on one line. A probe without `mathtools` will not reproduce it.
+- `\IfFileExists` does not search `\graphicspath`.
+- A `\par` inside a `\titleformat` argument is not `\long` and reports `Paragraph ended before \ttl@format@ii`.
+- `ctexbook` already writes the chapter prefix into the `.toc`. A second `\numberline` overlaps it. There is no `\maketitle`; provide one before redefining it.
+- Moving to `ctexbook` numbers equations per chapter. Restore continuous numbering with `\counterwithout{equation}{chapter}` when the project requires it.
+- `@` is already a letter inside a `.cls`. `\makeatother` there breaks later internals.
+- `xdvipdfmx: fatal: Unable to open "main.pdf"` is a viewer lock. Retry the pass.
 
-- **A starred heading (`\section*`, `\chapter*`) creates NO anchor of its own.** With
-  `\section*{T}` + `\addcontentsline{toc}{section}{T}` and no `\phantomsection`, the bookmark
-  inherits the anchor of the **previous** numbered environment (`Item.11`, `proposition.1`, a
-  theorem, an `exercise`), so it is mislabelled *and* jumps to the wrong page — and two such
-  headings can even collide on one anchor, producing a dead duplicate. Fix: (a) put
-  `\phantomsection` immediately before the `\addcontentsline` of every `\chapter*` front/back-matter
-  heading — **and never before the starred heading itself**. The order is
-  `\subsection*{T}` → `\phantomsection` → `\addcontentsline{...}`, and the failure mode of getting
-  it wrong is intermittent and misleading: `\phantomsection` samples the position at once, so if
-  the following `\section*` happens to trigger a page break, the anchor stays on the *old* page
-  while `\addcontentsline` samples `\thepage` on the *new* one — TOC page number correct, bookmark
-  one page early. Measured at 20 of 63 entries in a real book; it reads like an off-by-one
-  *page-offset* bug and will send you chasing the offset constant instead. (Dedicated treatment:
-  skill `latex-bookmark-anchor-audit`.) (b) for in-chapter subheadings, define `\newcommand{\subsec}[1]{\section{#1}}` and use a
-  numbered `\section` — it creates its own anchor *and* restores the printed `x.y` numbering. Do
-  **not** hand-roll a counter + `\pdfbookmark`; under this toolchain that silently emits nothing.
-- **The `bookmark` package can silently stop writing `.out` under xelatex.** It loads
-  `bkm-dvipdfm.def` (dvipdfm backend) even though hyperref correctly picked `hxetex.def`, and
-  `main.out` is then **never rewritten** — every rebuild embeds the *stale* tree, which looks exactly
-  like "I fixed the source but the bookmarks did not change" (the PDF/aux/TOC all get fresh mtimes,
-  only `.out` stays old). Fix: drop `\usepackage{bookmark}` and rely on hyperref's native
-  `bookmarksnumbered` / `bookmarksopen` / `bookmarksopenlevel` in `\hypersetup`. Prove it by
-  deleting `main.out`, rebuilding, and confirming it is recreated.
-- **`\printindex` ordering.** `\phantomsection` must come **before** `\printindex`, otherwise the
-  "Index" bookmark lands past the index (its last page). Since `theindex` opens with
-  `\twocolumn[...]` (which starts a fresh page), a bare reorder is not enough — you also need
-  `\cleardoublepage` first:
-  `\cleardoublepage \phantomsection \addcontentsline{toc}{chapter}{Index} \printindex`.
-
-**Verify against the PDF, not the log.** `main.out` proves what was *written*; only the PDF proves
-what a reader sees. With PyMuPDF:
-
-```python
-import pymupdf
-d = pymupdf.open("main.pdf")
-print(d.page_count, len(d.get_toc()))
-for lvl, title, page in d.get_toc():          # page is 1-based
-    ...
-```
-
-Sanity-check every level-1 bookmark by asserting its heading keyword appears on the target page
-(allow ±1 page for a heading sitting near the top of the next page). One wrong target — e.g. `Index`
-pointing at the last index page instead of the first — is the entire bug.
-
-## Gotchas hit in practice
-
-- **★ The index processor's `-o` filename must be the file `\printindex` actually `\input`s —
-  otherwise the PDF index is silently frozen.**
-  With `imakeidx` + `splitindex` + `noautomatic`, for a job `main` and the DEFAULT index, LaTeX
-  reads **`main-main.ind`** (visible in the log as `(./main-main.ind [605] [606] …)`); a second
-  named index `sym1` reads `main-sym1.ind`. A build script that runs
-  `texindy -o main-min.ind main-main.idx` looks perfectly healthy — file written, non-zero size,
-  plausible entry count — while **no step reads `main-min.ind`**, so the shipped PDF keeps
-  whatever `main-main.ind` was produced last time. In the project where this was found the
-  noun index was **28 days stale** (522 top-level entries instead of 546; every term added in the
-  meantime missing from the PDF), and several earlier "index has N entries" measurements had been
-  taken from the unused file, so the regression stayed invisible.
-  **Detection (30 seconds):** `grep -o '(\./main[a-z0-9-]*\.ind' <job>.log | sort | uniq -c` —
-  compare against the files your script writes; then compare `ls -la` timestamps of the `.ind`
-  files against the last build, and confirm a term you just added appears in the rendered PDF
-  (`pdftotext -f <idxpage> -l <last> <job>.pdf - | grep <term>`).
-  **Fix + guard:** write to the correct name AND put it in the build's cleanup list, so a stale
-  survivor cannot be reused after a failed run. Do not rely on "some later step renames it".
-- **`&` at the END of a line inside `aligned`/`align*` is a fatal trap when `mathtools` is loaded.**
-  Writing
-  ```
-  \begin{aligned}&
-  \int\cos(\beta x)\,dx = \dots\\
-  \end{aligned}
-  ```
-  (cell content starting on the *next* line) dies with
-  `! Missing control sequence inserted. <inserted text> \inaccessible`,
-  because the newline becomes a space token at the start of the alignment entry and amsmath's
-  `\@ifnextchar` look-ahead misreads it while scanning the `\halign` template.
-  It only fires when the affected cell later contains a **top-level math operator** (`\cos`,
-  `\sin`, `\log`, …); `\cos` nested inside `\frac{}{}` is safe, and so is a cell with no operator.
-  **The same file compiles fine with plain `amsmath` and no `mathtools`** — which is exactly why a
-  minimal standalone probe can pass while the real document fails. `mathtools` plus a
-  leading-`&` `aligned` is the reproduction recipe.
-  **Fix:** never leave `&` at end-of-line; write `&<content>` on one line. The reverse of this trap
-  also holds, so when a `&`-heavy block suddenly fails at a line that looks perfectly legal, suspect
-  an *earlier* line ending in `&` first.
-- **Diagnosing "the same code works in a probe but fails in the document": bisect both axes.**
-  (a) `\errorcontextlines=99` then recompile — the printed context names the macro being expanded
-  (`<template> ...` + `\@ifnextchar` pointed straight at the alignment machinery).
-  (b) Run the block under the *real* preamble (`\usepackage{<project>.sty}`) vs. plain `amsmath`;
-  the delta is the culprit package.
-  (c) Run the same block with and without a newline after `&`; one token is the whole difference.
-- **`\ProcessKeyvalOptions*` takes NO argument.** The family comes from `\SetupKeyvalOptions`.
-  Writing `\ProcessKeyvalOptions*{MT}` makes TeX typeset `{MT}` in the preamble and raises
-  `LaTeX Error: Missing \begin{document}.` at that exact line. Correct forms:
-  `\ProcessKeyvalOptions{MT}` (unstarred, needs the family) or `\ProcessKeyvalOptions*` (starred).
-- **`\IfFileExists` does NOT consult `\graphicspath`.** A class that sets
-  `\graphicspath{{graphics/}}` and then tests `\IfFileExists{logo.pdf}` will take the *false*
-  branch while `\includegraphics{logo.pdf}` would have worked. Test explicit candidates.
-- **A bare `\par` must never appear inside a `\titleformat` argument.** titlesec's
-  `\ttl@format@ii` is not `\long`, so scanning hits the `\par` and reports
-  `Paragraph ended before \ttl@format@ii was complete`, followed by cascading
-  `Too many }'s` and `Missing \begin{document}` — the reported line is the one *containing* the
-  `\par`. Wrap the code in a `\newcommand` and call that instead.
-- **Do not hand-roll a "第 X 章" TOC prefix on ctex classes.** `ctexbook`/`ctexrep`'s `\@chapter`
-  already writes `\numberline{\CTEXthechapter\hspace{.3em}}` into the `.toc`, and `\appendix`
-  turns it into `\numberline{附录 A\hspace{.3em}}` by itself. A custom `\numberline` override
-  prints *both*, overlapping. Check `main.toc` before writing any TOC styling.
-  The same trick exists for other levels via `\CTEXnumberline`.
-- **`ctexbook` has no `\maketitle`** (only the `article` family does). Use
-  `\providecommand{\maketitle}{}` before `\renewcommand{\maketitle}{...}`.
-- **Moving an article-style class to `ctexbook` renumbers equations** from global `(1)` to
-  per-chapter `(1.1)` — that is book-class default. Revert with
-  `\counterwithout{equation}{chapter}` if the project wants global numbering.
-- `ctex` + `titlesec` do coexist (ctex ships an explicit `\ctex_at_end_package:nn{titlesec}`
-  hook), but ctex's own `\ctexset{chapter=...}` settings are bypassed once you call
-  `\titleformat{\chapter}`.
-- **To restyle a TOC level's font, `\patchcmd` the `\bfseries` — never rewrite `\l@chapter`.**
-  `\l@chapter` / `\l@part` in the `book` family carry the label width (`\@tempdima`), the penalties
-  and the dotted-leader logic; a hand-written replacement silently changes all of that (and on ctex
-  it collides with the `\numberline` above). In `\AtBeginDocument`:
-  `\patchcmd{\l@chapter}{\bfseries}{\headfont}{}{\typeout{MT-WARN: patch failed}}` swaps only the
-  font token. **Always give `\patchcmd` a failure branch that `\typeout`s** — that is how you learn
-  a future LaTeX release moved the `\bfseries`.
-- **A class with heading font options needs an in-page CJK font family, not `\sffamily`.**
-  With `fontset=none`, `\sffamily` silently falls back to the Latin sans for CJK. Define the family
-  explicitly, e.g. `\newCJKfontfamily\heifont{FandolHei-Regular.otf}[BoldFont=FandolHei-Regular.otf]`
-  — mapping `BoldFont` back to the regular keeps the CJK at normal weight while `\bfseries` still
-  bolds the Latin. Resolve a string class option into a font command inside `\AtBeginDocument`
-  with etoolbox's `\ifdefstring`, otherwise you hit a load-order problem (the option exists before
-  the font families do).
-- **`@` is already catcode 11 inside `.cls`/`.sty`.** `\makeatother` there *breaks* every later
-  `\@`-macro; never use the pair in a class file.
-- **Never write `.ps1`/`.bat` files containing non-ASCII paths** — encoding corruption garbles them.
-  Pass the commands inline to the PowerShell tool instead.
-- **Back up the existing `main.pdf`** (`main.pdf.bak`) before the first rebuild, and delete the
-  backup plus all `_*.log` / `_*.txt` / `_verify/` scratch afterwards. Leave `main.aux/.bcf/.toc/
-  .run.xml/.blg/.bbl` in place — they are normal build artifacts.
-- If a `.cls` is shared, remember the **class file must sit next to `main.tex`** (or on
-  `TEXINPUTS`); a copy at the workspace root will not be found when compiling from a nested dir.
-- **A class that redefines `\[`→`equation*` and `\qedhere`→`\tag*` breaks two things at once**, both
-  reported as `Package amsmath Error`:
-  (a) **`align*` must NOT be wrapped in `\[ \]`** — nesting it inside `equation*` gives
-  `Erroneous nesting of equation`. Make the `align*` a *top-level* display (drop the outer `\[ \]`).
-  (b) **`\qedhere` is illegal *inside* `aligned`** (→ `\tag not allowed here`); write
-  `\end{aligned}\qedhere` so the `\tag*` lands at the `equation*` level (or put it on the last row of
-  a top-level `align*`). A `Missing $ inserted` a few lines later is usually just the cascade.
-- **A macro that `\sbox`es its argument captures it in TEXT mode.** If callers pass raw math you get
-  `Missing $ inserted` / `Undefined control sequence` on a line that looks perfectly fine. Fix at the
-  **call site** by wrapping math args in `$...$` (match the class's own documented usage), not by
-  editing the macro (which would then mis-typeset genuinely-textual arguments).
-- **`\xlongequal` may simply be undefined** if the class deliberately avoids mathtools' version —
-  check the class for a house macro (e.g. a `\reason`-style rule-with-label) before assuming it exists.
-- **A sub-threshold overfull (`< 25pt`) can be absorbed locally** without touching global settings:
-  `{\emergencystretch=3em …the paragraph…\par}` — the explicit `\par` must be **inside** the group,
-  else the group closes first and the extra stretch never applies (the implicit `\par` before the
-  following display happens after the group).
-- **`xdvipdfmx: fatal: Unable to open "main.pdf"` is a FILE LOCK, not a content error.** A PDF viewer
-  (Foxit / Edge / …) that has the file open re-locks it after each rewrite, so pass N can fail while
-  pass N−1 succeeded. Retry the pass (2–3×, ~3 s apart) instead of hunting for a LaTeX bug; the
-  preceding pass already wrote a complete PDF.
+Write project files as UTF-8 without a BOM, and keep each file's existing newline. Do not put a non-ASCII path inside a generated `.ps1` or `.bat`.

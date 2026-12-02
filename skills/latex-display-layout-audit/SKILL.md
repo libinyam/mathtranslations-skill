@@ -1,178 +1,40 @@
 ---
 name: latex-display-layout-audit
-description: Audit display-math layout in a re-typeset LaTeX math book against the ORIGINAL book PDF, then repair anomalies — over-wrapped formulas, "fake alignment" blocks (align misused for hanging indent), display envs nested in display envs, and spaced hyphens inside \text{} — WITHOUT changing any equation number. Use when a user shows a badly laid-out formula page and says "compare with the original" / "原书对比" / "奇奇怪怪的排版".
+description: Audit display-math layout in a re-typeset LaTeX math book against the original PDF, then repair over-wrapped formulas, fake alignment, nested displays, and spaced hyphens inside \text, without changing any equation number.
 agent_created: true
 ---
 
-# 重排书显示公式版面审计（对照原书 PDF）
+# 行间公式版面
 
-## 何时用
+先看原书那一页，再改源码。编号是红线：改版面不得改变 `\newlabel` 的个数和编号。
 
-- 用户贴出一页排版怪异的公式，说「和原书对比」「根据原书改」「彻底排查这种情况」。
-- 对象是重排/翻译的数学书（`chapters/*.tex` + 一个 `.cls`），**原书 PDF 在本机可用**。
-- 典型症状：
-  1. **过拆**：本可 1–2 行的公式被拆成 5–7 行（原书栏窄，重排版心宽）。
-  2. **假对齐**：`align` 里用 `&\quad` 做悬挂缩进，整块被推到右侧 / 末行反而左对齐。
-  3. **嵌套显示环境**：`gather(ed)` / `aligned` / `split` 套在 `align` 里。
-  4. **`\text{}` 内空格连字符**：`Hilbert - Schmidt`（OCR 残留）。
+页码偏移在这一本上测量。正文页印刷 folio 为 `F`，PyMuPDF 的 0-based 索引为 `I`，则 `offset = I - F`。再测一页；两页不一致就不要用单一常数。罗马文前页另算。文本层只用来定位，断行和居中以渲染为准。当前模型若不能看图，改用行数、行中心和字体名，并在报告里写明没有目视核对。
 
-## 第一原则：先拿到原书页
+几何上只看三件事：原书几行、行中心是否落在该页正文块中心、字形是不是原书那个（例如 `\Re` 与斜体 `Re`）。中心在该 PDF 上量，不要套用另一开本的磅值。
 
-**先找原书 PDF，再动手。** 不要凭 LaTeX 直觉重构。
+## 步骤
 
-若原书 PDF **自带文本层**（多数 Springer 数字版 / OCR 版都有），直接：
-
-```python
-import pymupdf
-orig = r"<原书.pdf>"
-d = pymupdf.open(orig)
-pgs = [i+1 for i in range(d.page_count) if "<待查短语>" in d[i].get_text()]
-print(pgs)                      # 定位页
-pg = d[pgs[0]-1]
-pg.get_pixmap(matrix=pymupdf.Matrix(4,4), dpi=300).save("orig.png")
-# 精确裁剪某几行：先取 bbox，再 clip
-for b in pg.get_text('dict')['blocks']:
-    for l in b.get('lines', []):
-        t = ''.join(s['text'] for s in l['spans'])
-        if 'Re T' in t: print(t, l['bbox'])
-```
-
-- **页码换算**：先在这一本上测量，不要沿用别的书的常数。在正文页读页眉/页脚上的印刷 folio `F`，该页的 PyMuPDF 0-based 索引是 `I`，则 `offset = I - F`（`folio = I - offset`）。再测第二页；两页不一致就不要用单一常数。罗马数字的文前页不服从阿拉伯偏移。某一次扫描版分析书测得 `offset = 16`（索引 322 印着 folio 306）。那是例子，不是默认值。
-- OCR 文本层的行 bbox **可能按小片段乱拆**，只用来定位，不要当排版真值。
-  **字形真值看渲染图**：`matrix=Matrix(10~18,10~18)` 高倍裁剪。
-  （前提：当前模型能看图。能否 Read PNG 取决于运行中的模型是否多模态，**先探一次**；若 Read 拒绝
-  图片（`Content filtered` / `当前模型不支持图片`），则退回到量测数据（行数、bbox 中心、字体名）
-  作判据，并**如实告知用户**未能做视觉核对。）
-
-## 第二原则：排版真值来自几何量测
-
-判断「原书怎么排」看三件事，而不是看源码：
-
-1. **几行**：行数（大公式 2 行 vs 我们 5 行）。
-2. **居中还是对齐**：取每行 bbox 的 `(x0+x1)/2`，与**这一页**正文块中心比较。
-   中心要在该 PDF 上量，不要套用别的开本的磅值。一次测量里正文块中心约 219.7pt、某行中心 219.5pt，于是判定居中；换一本书要重测。
-3. **是什么字体**：`\Re`（ℜ 花体）vs 斜体 `Re` 是两个不同字形，渲染图上一目了然。
-
-## 工作流
-
-### 步骤 1：定位源码块 + 原书页
+1. 用公式里的独特片段在 `chapters/*.tex` 和原书文本层里定位。
+2. 扫描：
 
 ```bash
-# 用公式里的独特片段搜源码（注意 `&` 和 `\\`）
-grep -rn 'lambda_{j-1} + i \\\\mu_{j-1}\|E _ {\\\\lambda_{j}' chapters/*.tex
+python <this-skill>/scripts/scan_layout_oddities.py [chapters_dir]
 ```
 
-再在原书 PDF 里搜同一短语找页。
+(A) 显示环境套显示环境，命中少，但是否真错要逐处渲染。(B) 编号环境全是 `\notag`，多为合法推导，抽查，不批量改。行首 `&` 的启发式区分度太低，不用。项目自己的显示环境名用 `MT_EXTRA_DISPLAY_ENVS`（逗号分隔）。
 
-### 步骤 2：判定异常类型（跑扫描器）
+3. 改写时先数编号：
 
-用 `scripts/scan_layout_oddities.py`，参数是含 `*.tex` 的章节目录（默认 `./chapters`）：
+| 原块 | 做法 |
+| --- | --- |
+| 每行都有 `\notag` | 可改成居中的 `\[ ... gathered ... \]` |
+| 有 `\label`，或有的行会编号 | 只调整断点，不改环境结构 |
+| 混合 | 改完后编号行数必须等于原来的编号个数 |
 
-```bash
-python scripts/scan_layout_oddities.py
-```
+假对齐通常是 `align` 里用 `&\quad` 做悬挂缩进。原书若是居中，就改成居中，行数按原书。嵌套环境不要并进外层 `align`，否则列宽会把整行推出版心。
 
-输出三类：
-- **(A) 显示环境嵌套显示环境** —— 最可靠的"假对齐"探测器，命中少而准。
-- **(B) 编号环境全 `\notag`** —— 多为合法的多行无编号推导，**抽查即可，别批量改**。
-- 行首 `&` 启发式 —— **命中太多、无区分度，别用**（在一本书上 168 处命中里多数是正常对齐）。
+4. `\text` 里的 ` - ` 先对照原书是连字符还是破折号，再跑 `scripts/fix_hyphen_spacing.py`。它会备份并保留文件原有的换行。
 
-> 嵌套 (A) 里只有部分是真错：一次审计里 3 处中有 2 处渲染正常（其中 1 处还带真实编号 `\label`，
-> **绝不能动**）。**必须逐处渲染确认真错再改。** 数字是那次审计的结果，不是阈值。
+5. 完整 XeLaTeX 构建（根技能的序列）。最后一次日志里 `^!` 和 `file.tex:line:` 都是 0。改动前后 `main.aux` 的 `\newlabel` 条数与编号不变。页码若因此移动，而书籍项目自己有索引重定基脚本，再跑那个脚本。本仓库没有 `rebase_index.py`。
 
-### 步骤 3：改写（**保住编号是红线**）
-
-**最关键的判断**：该块是编号环境吗？逐行看 `\notag` / `\label`。
-
-| 原块情况 | 能否改结构 | 做法 |
-|---|---|---|
-| 每行都有 `\notag`（不产生编号） | ✅ 可自由改 | 换成 `\[ \begin{gathered}…\end{gathered} \]` |
-| 有 `\label` / 无 `\notag`（产生编号） | ❌ **禁改** | 只在必要时调行内断点 |
-| 混合 | ⚠️ 逐个核 | 保住编号行数 = 原编号个数 |
-
-**范式**：原书"假对齐块"通常是**居中**的，不是真对齐。所以：
-
-```latex
-% 原（错）：align 里塞 gathered + &\quad 假缩进
-\begin{align}
-&\quad \begin{gathered} <5 行大公式> \end{gathered} \notag \\
-\lambda_{1}& = -\alpha - \frac{\varepsilon}{\sqrt{2}} \notag \\
-&\quad \leqq \lambda_{2} \leqq \dots \notag \\
-&\quad = \sup \dots \notag
-\end{align}
-
-% 改（对）：两个 \[…gathered…\]，大公式 2 行 + 每个条件各 1 行，全部居中
-\[
-\begin{gathered}
-<大公式行 1> \\
-<大公式行 2>
-\end{gathered}
-\]
-\[
-\begin{gathered}
-\lambda_{1} = \dots \leqq \lambda_{n} = \alpha = \sup\dots, \\
-\mu_{1} = \dots, \\
-\left(\sup\dots\right)^{1/2} \leqq \varepsilon .
-\end{gathered}
-\]
-```
-
-**行数按原书**：原书大公式几行就几行（在 160mm 版心下通常能放下原书的断点）。
-
-### 步骤 4：批量小修（`\text{}` 空格连字符）
-
-先**用原书验证**该词的原书写法（`self-adjoint` 114× vs `self - adjoint` 0× → 闭合是对的）。
-只改 `\text{... - ...}` 内部的 ` - ` → `-`，用 `scripts/fix_hyphen_spacing.py`。
-
-### 步骤 5：编译 + 验证（缺一不可）
-
-跑根技能定义的**完整构建**（XeLaTeX，不是 pdfLaTeX）：
-
-```text
-xelatex → xelatex → biber → xelatex → xelatex
-```
-
-有 `.idx` 时，在最后一次 `xelatex` 之前插入 `texindy`（`LC_ALL=C`）。`tools/build.sh` 不在本 skill 里；只有书籍项目提供且实现了上述序列时才用它。判定看**最后一次** `xelatex` 的日志，并且 `^!` 与 `file.tex:line:` 两种错误形式都要为 0（`-file-line-error` 下多数错误没有前导 `!`）。
-
-```bash
-grep -c "^!" main.log
-grep -cE '\.tex:[0-9]+:' main.log
-grep "Output written" main.log
-grep -c "newlabel" main.aux          # 与改动前对比，必须不变
-grep -i "may have changed" main.log  # 必须空
-```
-
-**铁证**：改动前后 `.aux` 的 `\newlabel` 条数与编号**完全不变**。记下改动前的条数，不要套用别的书的条数。若页数变了，而书籍项目自己有索引重定基脚本，再跑那个脚本。本仓库没有 `rebase_index.py`。
-
-### 步骤 6：出对比图
-
-把**原书裁剪**与**修复后裁剪**上下叠放，缩放到同宽，标注 folio：
-
-```python
-from PIL import Image, ImageDraw
-a=Image.open('orig.png'); b=Image.open('ours.png'); W=1200
-a=a.resize((W,int(a.height*W/a.width))); b=b.resize((W,int(b.height*W/b.width)))
-cv=Image.new('RGB',(W+40,a.height+b.height+150),'white'); d=ImageDraw.Draw(cv)
-d.text((22,18),'ORIGINAL — folio NN',fill=(180,0,0)); cv.paste(a,(20,45))
-d.text((22,a.height+110),'RE-TYPESET — after fix',fill=(0,0,180)); cv.paste(b,(20,a.height+140))
-cv.save('judge/fix_before_after_vs_orig.png')
-```
-
-## 脚本
-
-- `scripts/scan_layout_oddities.py [chapters_dir]` —— 扫 (A) 嵌套显示环境 / (B) 全 notag 编号环境。
-  项目自有的显示环境名用环境变量 `MT_EXTRA_DISPLAY_ENVS`（逗号分隔）传入。
-- `scripts/fix_hyphen_spacing.py` —— 关掉 `\text{}` 内空格连字符；自动备份、保留 CRLF。
-
-## 踩坑清单
-
-1. **行尾**：先检测文件已经是 LF 还是 CRLF，改完按原样写回。不要假定全书都是 CRLF，也不要让编辑器把一种翻成另一种。
-2. **别相信截断的输出**：`line[:170]` 会把 `\notag` 截成 `\nota`，误判成笔误。
-   要判定内容就用完整行。
-3. **`latexmk` 在某些 Windows 代码页下会崩**（Perl locale），报 "Couldn't open .bcf" 并带出一串未定义引用。**这不一定是文档问题**。`mathtranslation.cls` 的完整构建是上面的 XeLaTeX 序列，不是 `pdflatex`。
-4. **`wc -l` 不是压缩效果的度量**：重排公式环境会改变物理行数（可能反增），
-   但逻辑显示行是真的减少。看 **PDF 页数**。
-5. **嵌套环境护栏**：合并内层会撑宽外层 `align` 列，把整行推出页面。
-   批量操作显示环境时，遇到嵌套必须跳过。
-6. **不确定的字形/记号不要擅自全改**：如 `\Re`(ℜ) vs 斜体 `Re` 可以在一本书里出现上百处，
-   属记号体系决策 → **出证据、问用户**，别自己拍板。
+不确定的记号（一种花体是否该全改）先拿出证据，问用户。看完整行，不要用截断后的 `\nota` 判断有没有 `\notag`。

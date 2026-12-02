@@ -1,18 +1,22 @@
 # Attribution
 
-This independent Codex skill was derived from the public workflow described in:
+This independent, agent-agnostic skill was derived from the public workflow
+described in:
 
 - MathTranslations, "Guide / 数学翻译指南"
 - <https://mathtranslations.org/guide/>
 - Accessed 2026-08-22
 
-The repository paraphrases the workflow and adds an original skill structure,
-review references, and a deterministic LaTeX audit script. It does not include
-a copy of the site's live terminology database.
+The repository paraphrases that workflow and adds its own structure: the root
+`SKILL.md`, `references/`, the `skills/` collection, and deterministic audit
+scripts. It does not include a copy of the site's live terminology database.
 
-The MathTranslations template profile was also derived by inspecting the
-user-supplied archive `MathTranslations-Template.c9598d4a8d56.zip` on
-2026-08-22. Its SHA-256 was
+Book projects use `mathtranslation.cls` v3.x (ctexbook). That class is
+maintained with the book and is not part of this repository. The repository
+does include the authorized single-file ctexart template and its logo.
+
+The template profile was derived by inspecting the user-supplied archive
+`MathTranslations-Template.c9598d4a8d56.zip` on 2026-08-22. Its SHA-256 was
 `F74809A3B63F2AE1FD8C7554EF3B43D8AD8C7240969838DB928BD3CF529BF2EF`.
 The archive contained `MathTranslations-Template.tex`,
 `MathTranslations-Template.pdf`, and `logo.pdf`.
@@ -28,7 +32,7 @@ and re-inspected on 2026-08-23 (SHA-256
 updated `assets/mathtranslations-translation-template.tex` derives from that
 authorized archive under the same MIT-License authorization, and the earlier
 `MathTranslations-Template.*` name refers to previous releases of the same
-template.
+template. `assets/logo.pdf` is the same authorized logo.
 
 MathTranslations and its website are not affiliated with or responsible for
 this repository.
