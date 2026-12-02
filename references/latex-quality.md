@@ -112,9 +112,11 @@ the user requests it or the source asset cannot legally or technically be used.
 When the MathTranslations template is selected, follow its figure priority:
 re-render the figure region at 400 DPI from a clean vector source PDF with
 `pymupdf` and autocrop for clear figures, redraw simple figures with TikZ, and
-rebuild arrow-and-node diagrams with `tikz-cd`. When recreating a diagram,
-compare geometry, labels, orientation, and semantic relationships, not just
-visual style.
+rebuild arrow-and-node diagrams with `tikz-cd`. `tools/figcrop.py` is not in
+this skill; use it only if the book project provides it. When recreating a
+diagram, compare geometry, labels, orientation, and semantic relationships,
+not just visual style. Load `skills/latex-array-diagram-audit/SKILL.md` when
+checking an existing diagram against the original page.
 
 For arrow-and-node mathematical diagrams, use:
 
@@ -147,15 +149,27 @@ Use the project's build command. A successful single engine invocation may not
 resolve bibliography, index, glossary, or cross-reference data, so run the full
 build sequence.
 
-For the `mathtranslation.cls` template, the canonical build is
-`bash tools/build.sh full` (xelatex ×2 → biber → xelatex ×2): the first
-xelatex pass records labels and terminology entries, biber resolves the
-bibliography, and the later passes resolve page numbers, links, the table of
-contents, and the terminology table. **After any change to the class or
-`main.tex`, delete the auxiliary files (`main.aux`, `main.toc`, `main.out`,
-`main.bbl`, `main.bcf`, `main.run.xml`) and rebuild clean** — a stale `.toc`
-from another template version can crash the first pass with an undefined
-control sequence such as `\InAppendixToctrue`.
+For the `mathtranslation.cls` template (ctexbook v3.x) the complete build is
+XeLaTeX, not pdfLaTeX:
+
+```text
+xelatex → xelatex → biber → xelatex → xelatex
+```
+
+If the project writes a `.idx`, insert `texindy` immediately before the final
+`xelatex`, with `LC_ALL=C`, `LANG=C`, and `LC_CTYPE=C`. The first passes record
+labels and terminology entries, biber resolves the bibliography, and the later
+passes resolve page numbers, links, the table of contents, and the terminology
+table. Judge the last log. **After any change to the class or `main.tex`,
+delete the auxiliary files (`main.aux`, `main.toc`, `main.out`, `main.bbl`,
+`main.bcf`, `main.run.xml`) and rebuild clean** — a stale `.toc` from another
+template version can crash the first pass with an undefined control sequence
+such as `\InAppendixToctrue`.
+
+`tools/build.sh` is not in this skill. Use `bash tools/build.sh full` only
+when the book project supplies it and it runs this sequence. The same
+definition is in [workflow.md](workflow.md). Load
+`skills/mathtranslation-build-verify/SKILL.md` for the log traps.
 
 Inspect logs for:
 

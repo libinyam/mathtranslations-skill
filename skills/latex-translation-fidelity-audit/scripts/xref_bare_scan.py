@@ -170,19 +170,18 @@ def main():
     changed = 0
     for fn, items in by_file.items():
         path = os.path.join(root, fn)
+        raw = open(path, 'rb').read()
+        newline = '\r\n' if raw.count(b'\r\n') > raw.count(b'\n') - raw.count(b'\r\n') else '\n'
+        # Same universal-newline read the report offsets were computed on.
         text = open(path, encoding='utf-8').read()
         for r in sorted(items, key=lambda x: -x[2]):
             text = text[:r[2]] + r[9] + text[r[3]:]
             changed += 1
-        # keep CRLF (a plain open(...,'w') would flatten it)
-        b = text.replace('\r\n', '\n').replace('\r', '\n').replace('\n', '\r\n')
-        open(path, 'wb').write(b.encode('utf-8'))
-    print('\nrewrote %d reference(s)' % changed)
-    for f in sorted(glob.glob(os.path.join(root, a.tex_glob))):
-        b = open(f, 'rb').read()
-        c = b.count(b'\r\n')
-        if b.count(b'\n') - c:
-            print('  !! %s: LF-only lines present' % os.path.basename(f))
+        text = text.replace('\r\n', '\n').replace('\r', '\n')
+        if newline == '\r\n':
+            text = text.replace('\n', '\r\n')
+        open(path, 'wb').write(text.encode('utf-8'))
+    print('\nrewrote %d reference(s) (original newline style kept)' % changed)
 
 
 if __name__ == '__main__':

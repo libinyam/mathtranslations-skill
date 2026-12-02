@@ -1,9 +1,17 @@
-"""Print the full text of selected footnotes (by chapter + line number)."""
+"""Print the full text of selected footnotes (by file and source line).
+
+Usage:
+    python fnshow.py FILE:LINE [FILE:LINE ...]
+
+Example:
+    python fnshow.py chapters/ch01.tex:38
+
+There is no built-in list of lines. Pass the locations the audit just reported.
+"""
 import io
 import sys
 
 BS = chr(92)
-D = '$'
 
 
 def find_footnotes(text):
@@ -32,17 +40,32 @@ def find_footnotes(text):
     return out
 
 
-targets = [('ch01', 38), ('ch02', 161), ('ch03', 45), ('ch03', 978), ('ch03', 1190),
-           ('ch04', 579), ('ch06', 125), ('ch06', 486), ('ch07', 138), ('ch07', 1369),
-           ('ch02', 1342)]
+def parse_target(spec):
+    path, sep, line = spec.rpartition(':')
+    if not sep or not line.isdigit():
+        sys.exit('expected FILE:LINE, got %r' % spec)
+    return path, int(line)
 
-for ch, ln in targets:
-    for l, body in find_footnotes(io.open('chapters/%s.tex' % ch, encoding='utf-8').read()):
-        if l == ln:
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return 2
+    for spec in sys.argv[1:]:
+        path, ln = parse_target(spec)
+        found = False
+        for line_no, body in find_footnotes(io.open(path, encoding='utf-8').read()):
+            if line_no == ln:
+                print('=' * 78)
+                print('%s:%d' % (path, ln))
+                print(body)
+                found = True
+                break
+        if not found:
             print('=' * 78)
-            print('%s:%d' % (ch, ln))
-            print(body)
-            break
-    else:
-        print('=' * 78)
-        print('%s:%d  NOT FOUND' % (ch, ln))
+            print('%s:%d  NOT FOUND' % (path, ln))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

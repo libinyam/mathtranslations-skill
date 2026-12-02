@@ -136,9 +136,12 @@ def audit(body):
 
 def main():
     verbose = '--verbose' in sys.argv
+    files = [a for a in sys.argv[1:] if not a.startswith('--')]
+    if not files:
+        files = sorted(glob.glob('chapters/*.tex'))
     n = 0
     bad = 0
-    for f in sorted(glob.glob('chapters/ch0*.tex')):
+    for f in files:
         src = io.open(f, encoding='utf-8').read()
         for pos, ln, body in find_footnotes(src):
             n += 1

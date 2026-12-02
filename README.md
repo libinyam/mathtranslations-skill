@@ -92,8 +92,10 @@ python scripts/audit_latex.py path/to/project --profile mathtranslations --stric
 
 ## 专项审校 Skills（`skills/`）
 
-`skills/` 目录收录了一组围绕数学译本工作流的专项 skill，各自独立、带有自己的
-`SKILL.md` 与脚本，可按需单独注册到 Agent，也可配合根目录的主 skill 使用：
+`skills/` 目录收录了一组围绕数学译本工作流的专项 skill。根目录 `SKILL.md`
+的 **Specialized skills**、`references/workflow.md` 与
+`references/review-checklist.md` 写明了在翻译、核对、审校的哪一步去读哪一个。
+可以单独注册，但和主 skill 一起用时以那些时机为准，而不是只把下表当成清单：
 
 | 目录 | 用途 |
 | --- | --- |
@@ -104,11 +106,21 @@ python scripts/audit_latex.py path/to/project --profile mathtranslations --stric
 | `latex-footnote-fidelity-audit` | 证明 OCR 记录的每条脚注都进入了排版后的 PDF，并修复丢失者 |
 | `latex-ocr-math-defect-audit` | 找出并修复 OCR 层在到达 LaTeX 之前悄悄损毁的数学内容（尤其脚注内公式） |
 | `latex-bookmark-anchor-audit` | 审计并修复 PDF 书签/目录超链接锚点，解决"点击跳转位置不对" |
-| `mathtranslation-build-verify` | 编译并可视化验证 LaTeX 文档（xelatex + biber + texindy），证明结果正确而非仅无报错 |
+| `mathtranslation-build-verify` | 按根技能的完整构建（XeLaTeX：xelatex ×2 → biber → xelatex ×2；有 `.idx` 时在最后一次 xelatex 前加 `texindy`）编译并核对 PDF，证明结果正确而非仅无报错 |
 | `mathtranslation-cls-v31-upgrade` | 把旧模板（v1.x，ctexart）译本迁移到 `mathtranslation.cls` v3.1，含回归审计 |
 | `mathtranslation-hardref` | 把译稿中手写的硬编码引用（定理 3.4、方程 (22)、跨章裸编号）转成可点击交叉引用 |
 | `math-pdf-bookmark` | 批量为数学 PDF 添加精确到标题纵坐标的可点击书签（文本层与纯扫描两类） |
 | `pdf-scanned-ocr-bookmark` | 用命令行 OCR 为纯扫描 PDF 加不可见文本层，并重建目录书签树 |
+
+`math-pdf-bookmark` 与 `pdf-scanned-ocr-bookmark` **没有**随仓库提供
+`scripts/`。它们文档里的 `tlbmk.py`、`build_t1.py`、`diag.py`、`ocr_batch.py`、
+`winocr.ps1` 等是方法中的角色，不在本仓库内，不要当成已经附带的程序。
+`latex-eq-numbering-audit` 也不包含 `simulate_eq_numbers.py`、`find_page.py`、
+`dump_tags.py`、`compare_eq_numbers.py`（`verify_sections.py` 在缺少后者时会退出）。
+`latex-array-diagram-audit`、`latex-bookmark-anchor-audit`、
+`mathtranslation-cls-v31-upgrade` 没有脚本，按方法操作。
+`mathtranslation.cls`、`tools/build.sh`、`tools/figcrop.py` 属于使用者的书籍项目，
+不在本仓库捆绑；`assets/` 里只有旧的单文件 ctexart 模板和 logo。
 
 ## 目录
 
@@ -126,7 +138,7 @@ mathtranslations/
 │   └── workflow.md
 ├── scripts/audit_latex.py
 ├── tests/test_audit_latex.py
-└── skills/                    # 专项审校 skills，各自独立可用
+└── skills/                    # 专项审校；何时加载见根 SKILL.md
     ├── latex-translation-fidelity-audit/
     ├── latex-eq-numbering-audit/
     ├── latex-array-diagram-audit/

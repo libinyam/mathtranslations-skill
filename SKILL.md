@@ -41,18 +41,21 @@ the source, and maintained as a real LaTeX project.
   Read [references/mathtranslations-template.md](references/mathtranslations-template.md)
   before adapting it.
 - The current MathTranslations template for books is the `mathtranslation.cls`
-  class (ctexbook-based). If the user supplies or prefers it, use its public
-  interface (`\makecover`, `\frontmatter`, `\makecontents`, `\makebibliography`,
-  `\printterminology`) and build via `tools/build.sh full` (xelatex ×2 → biber →
-  xelatex ×2). biblatex is loaded by the class from `BibStyle`/`BibFile`
-  options, so only call `\addbibresource` — never `\usepackage{biblatex}`. The
-  older single-file `mathtranslations-translation-template.tex` (ctexart) is
-  bundled under `assets/` as a legacy reference only.
-- If the user selects the MathTranslations template but supplies no template
-  files, copy `assets/mathtranslations-translation-template.tex` and
-  `assets/logo.pdf` into the project for the legacy variant, or the maintained
-  `mathtranslation.cls` + `logo.pdf` for the current variant. Keep the bundled
-  masters unchanged; edit the project copies.
+  class (ctexbook v3.x, not a ctexart wrapper). If the user supplies or prefers
+  it, use its public interface (`\makecover`, `\frontmatter`, `\makecontents`,
+  `\makebibliography`, `\printterminology`) and the complete build below.
+  biblatex is loaded by the class from `BibStyle`/`BibFile` options, so only
+  call `\addbibresource` — never `\usepackage{biblatex}`. The older single-file
+  `mathtranslations-translation-template.tex` (ctexart) is bundled under
+  `assets/` as a legacy reference only.
+- This repository does not ship `mathtranslation.cls`, `tools/build.sh`,
+  `tools/figcrop.py`, or `tools/rewire_figures.py`. Those live in the user's
+  book project. If the user selects the current class but does not supply it,
+  ask for that project's class file; do not invent one, and do not treat the
+  legacy `assets/mathtranslations-translation-template.tex` as the current
+  class. For the legacy variant only, copy
+  `assets/mathtranslations-translation-template.tex` and `assets/logo.pdf`
+  into the project. Keep the bundled masters unchanged; edit the project copies.
 - If the user supplies a newer template, prefer that version after comparing
   its contract with the bundled baseline and recording any meaningful changes.
 - Build a small project glossary before translating substantial text. Reuse
@@ -107,27 +110,93 @@ the source, and maintained as a real LaTeX project.
   references. Mark unresolved source ambiguity explicitly.
 - Read [references/latex-quality.md](references/latex-quality.md) when editing
   TeX, resolving ambiguous notation, handling OCR, or repairing references.
+- When the job is a repair or a review of one defect class (equation numbers,
+  diagrams, footnotes, hard-coded references, bookmarks, a class upgrade),
+  load the matching skill in [Specialized skills](#specialized-skills) before
+  editing. The root rules still apply.
 
 ## Verify
 
 Verification is part of the translation, not an optional final polish.
 
-1. Compile early and repeatedly with the project's actual build command
-   (`bash tools/build.sh full` for the `mathtranslation.cls` workflow: xelatex
-   ×2 → biber → xelatex ×2). Always start from a clean auxiliary state after any
-   template or `main.tex` change — stale `.aux`/`.toc` from a previous template
-   version can crash the first pass.
-2. Compare the generated PDF with the source PDF section by section. Also assert
-   the *rendered* numbering by extracting text from the PDF (期望 `定义 X.M.K`,
-   `定理 X.Y`, `图 X.Y`); a clean build can still ship wrong numbers.
+1. Compile early and repeatedly with a **complete build**. For
+   `mathtranslation.cls` (ctexbook v3.x) the engine is XeLaTeX, not pdfLaTeX:
+
+   ```text
+   xelatex → xelatex → biber → xelatex → xelatex
+   ```
+
+   If the project writes a `.idx`, insert `texindy` immediately before the
+   final `xelatex`, with `LC_ALL=C`, `LANG=C`, and `LC_CTYPE=C`:
+
+   ```text
+   xelatex → xelatex → biber → xelatex → texindy → xelatex
+   ```
+
+   Judge the last `xelatex` log. One `xelatex` pass, or `pdflatex`, is not a
+   complete build. After a class or `main.tex` change, delete stale `*.aux`,
+   `*.toc`, `*.out`, `*.bbl`, `*.bcf`, `*.run.xml` (and a stale `*.ind` when
+   the index will be regenerated) before the first pass. `tools/build.sh` is
+   not in this repository. If the book project has `bash tools/build.sh full`,
+   read it and use it when it runs this sequence. Otherwise run `xelatex`,
+   `biber`, and `texindy` from `PATH`, or set `TEXLIVE_BIN` to the TeX Live
+   `bin` directory. Load
+   [skills/mathtranslation-build-verify/SKILL.md](skills/mathtranslation-build-verify/SKILL.md)
+   when a change must be proved correct rather than merely error-free. Its
+   `scripts/build_and_check.py` runs this sequence; it does not replace a
+   project build script.
+2. Compare the generated PDF with the source PDF section by section. Measure
+   the printed-folio → PDF-page offset on this book (see
+   [references/workflow.md](references/workflow.md)); do not reuse another
+   book's constant. Also assert the *rendered* numbering by extracting text
+   from the PDF (期望 `定义 X.M.K`, `定理 X.Y`, `图 X.Y` when the project
+   remapped counters that way); a clean build can still ship wrong numbers.
+   Load `latex-eq-numbering-audit` when numbers must match the original one
+   by one.
 3. Perform three separate passes: Chinese language and terminology;
    mathematics and structural fidelity; compilation and visual layout.
+   The structural pass is `latex-translation-fidelity-audit`. Diagrams,
+   display layout, footnotes, OCR math, hard-coded references, and bookmark
+   anchors each have a skill in the table below; load the one that matches
+   the defect instead of folding them into a single reading.
 4. Run `scripts/audit_latex.py <project-or-tex-file>` for deterministic checks.
    Add `--profile mathtranslations` for projects based on the
    `mathtranslation.cls` template, and use `--strict` when warnings should fail
    CI.
 5. Read [references/review-checklist.md](references/review-checklist.md) before
    declaring a chapter or project complete.
+
+## Specialized skills
+
+`skills/` holds twelve skills. Read the matching `SKILL.md` when the condition
+in the table is true, then return to this file for the source-of-truth and
+complete-build rules. A skill whose named scripts are not in this repository
+is a method only: do not invent the missing files.
+
+| When | Read |
+| --- | --- |
+| A `.tex` or `.cls` change must be compiled and the PDF checked (log, fonts, TOC, index, cross-references) | `skills/mathtranslation-build-verify/SKILL.md` |
+| An old ctexart / v1.x template must move onto `mathtranslation.cls` v3.x (ctexbook) | `skills/mathtranslation-cls-v31-upgrade/SKILL.md` |
+| Hard-coded references (`定理 3.4`, bare `(2.3)`, `§VI.7.2`) should become links | `skills/mathtranslation-hardref/SKILL.md` |
+| Final or mid-book fidelity: missing sections, bare cross-references, residual English, operator macros, fraktur | `skills/latex-translation-fidelity-audit/SKILL.md` |
+| Equation numbers must match the original, one by one | `skills/latex-eq-numbering-audit/SKILL.md` |
+| Display layout is wrong (over-wrapped, fake alignment, nested displays) and equation numbers must not change | `skills/latex-display-layout-audit/SKILL.md` |
+| Commutative diagrams drawn with `array`, or `tikzcd` arrows / rows / zero-rows to check | `skills/latex-array-diagram-audit/SKILL.md` |
+| An OCR re-typesetting must prove every footnote reached the PDF | `skills/latex-footnote-fidelity-audit/SKILL.md` |
+| Formulas, especially inside footnotes, look wrong because OCR mangled them before LaTeX | `skills/latex-ocr-math-defect-audit/SKILL.md` |
+| Bookmarks or the table of contents jump to the wrong place | `skills/latex-bookmark-anchor-audit/SKILL.md` |
+| A folder of existing math PDFs needs y-precise bookmarks | `skills/math-pdf-bookmark/SKILL.md` |
+| A scan has no text layer and needs OCR plus bookmarks | `skills/pdf-scanned-ocr-bookmark/SKILL.md` |
+
+Scripts that are **not** in this repository, despite being named by those skills:
+
+- `math-pdf-bookmark` and `pdf-scanned-ocr-bookmark` ship no `scripts/` directory. `tlbmk.py`, `build_t1.py`, `diag.py`, `verify.py`, `worklist.py`, `ocr_batch.py`, `winocr.ps1`, `render_pages.py`, and the other pipeline names in those files are absent.
+- `latex-eq-numbering-audit` does not include `simulate_eq_numbers.py`, `find_page.py`, `dump_tags.py`, or `compare_eq_numbers.py`. `scripts/verify_sections.py` imports `compare_eq_numbers` and exits until the project supplies that module.
+- `latex-ocr-math-defect-audit` does not include `scan_ocr4.py`. The bundled scanners are `mathaudit.py`, `fnaudit.py`, `fndump.py`, and `fnshow.py`.
+- `latex-array-diagram-audit`, `latex-bookmark-anchor-audit`, and `mathtranslation-cls-v31-upgrade` ship no scripts.
+- `latex-display-layout-audit` mentions `rebase_index.py`. That file is not here. If the book project has an index rebaser, run the project's script after pagination changes.
+
+The other `scripts/` directories under `skills/` are bundled. Run them with arguments from that skill; they take the project directory, a PDF path, or an environment variable. They do not embed a machine path or another book's page offset.
 
 ## Report The Result
 

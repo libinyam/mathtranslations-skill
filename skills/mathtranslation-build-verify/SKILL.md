@@ -1,204 +1,109 @@
 ---
 name: mathtranslation-build-verify
-description: "Compile and visually verify a LaTeX document (xelatex + biber + texindy) in this Windows / WorkBuddy environment, and prove the result is actually correct rather than merely error-free. Use when a .tex or .cls change must be validated, when diagnosing a LaTeX error, when choosing or verifying a font / typography change, or when you need to inspect a built PDF's pages, cross-references, TOC or terminology index. Captures the broken-coreutils shell constraint, the 5-step build (including the texindy index pass and its C-locale requirement), the non-ASCII `-output-directory` trap, log decoding, rendering PDF pages to images for visual inspection, and glyph-level measurement of the rendered result."
-agent_created: true
+description: "Compile and visually verify a LaTeX document and prove the result is correct rather than merely error-free. Use when a .tex or .cls change must be validated, when diagnosing a LaTeX error, when choosing or verifying a font or typography change, or when you need to inspect a built PDF's pages, cross-references, TOC, or terminology index. The complete build for mathtranslation.cls (ctexbook v3.x) is XeLaTeX: xelatex, xelatex, biber, xelatex, and a final xelatex, with texindy (C locale) inserted before that final pass only when a .idx exists. Also covers the non-ASCII -output-directory trap, log decoding, both error patterns under -file-line-error, rendering pages for inspection, and glyph-level measurement."
 ---
 
-# Build & verify a LaTeX document (Windows / WorkBuddy)
+# Build and verify a LaTeX document
 
-## Environment facts (already established — do not rediscover)
+This skill checks a build. It does not ship `mathtranslation.cls` or
+`tools/build.sh`. Those belong to the book project.
 
-- **bash coreutils availability is environment-dependent — PROBE, don't assume.** In some sessions
-  the bundled Git Bash cannot run `ls`, `grep`, `head`, `od`, `tail`, `dirname` (`command not found`;
-  shim prints `cd: null directory`). In others (observed repeatedly in this project, 2026-09) they all
-  work, along with `wc`, `sort`, `uniq`, `date`, `time`, `cp`, `mv` and shell redirection.
-  Probe once at the start with `date && ls -1 | head -1`; if it prints, the coreutils are usable —
-  do **not** route work to PowerShell merely because the shim "might" be broken. Bash can always
-  launch executables by absolute path (see "Running the pipeline from a script" below), which is
-  often more reliable than PowerShell. Use the PowerShell tool only for genuine cmdlets /
-  Windows-specific work.
-- **PowerShell tool: stdout *does* work — two things garble it.** Re-tested 2026-09-30 on PS 5.1
-  Desktop: `echo`, `Get-ChildItem`, `Test-Path`, `Get-Content -Encoding UTF8`, `-replace`,
-  `Select-String`, `ConvertTo-Json`, `Get-Volume` (7), `Get-CimInstance`, `Get-WinEvent` and
-  `Invoke-WebRequest` (HTTP 200) all returned correct output, reproducibly. What breaks a transcript:
-  (a) `Invoke-WebRequest`'s **progress stream interleaves with stdout** and mangles it — set
-  `$ProgressPreference='SilentlyContinue'` first; (b) any cmdlet that draws a progress bar does the
-  same. If output still looks empty, fall back to
-  `[System.IO.File]::WriteAllLines($path, $lines)` and read the file with the **Read** tool.
-  Also: `cmd /c` is refused *by the PowerShell tool as well* ("cmd.exe cannot be used from the
-  PowerShell tool"), so `2>nul` / `%VAR%` are unavailable in both shells.
-- **PowerShell must never write this project's text files.** `[Console]::OutputEncoding` is `gb2312`;
-  `Set-Content -Encoding Default` writes **GB2312 bytes** and `-Encoding UTF8` writes a **BOM**
-  (`EF BB BF`) — either corrupts a UTF-8 `.tex`. The only safe form is
-  `[IO.File]::WriteAllText($p, $s, [Text.UTF8Encoding]::new($false))` (no BOM; CRLF survives if `$s`
-  contains it). Simplest rule: write text with the **Write/Edit** tool or with Python.
-- Toolchains (TeX Live 2026): `D:\texlive\2026\bin\windows\xelatex.exe`, `...\biber.exe`.
-- Managed Python `C:\Users\asus\.workbuddy\binaries\python\versions\3.13.12\python.exe` already has
-  **PyMuPDF** (`import pymupdf`). Use it for precise page rendering + text extraction —
-  for large 600+ page book PDFs, extracting/rendering specific target pages to PNG is vastly faster
-  and avoids context limits.
-- **Model vision capability branching (Read PNG vs text fallback)**:
-  An outdated note in early logs claimed "Read cannot render PNGs". That was an artifact of the
-  **authoring model being text-only**, which misdiagnosed its own lack of vision as a tool limitation.
-  In reality, image viewing is a property of the **running model** (multimodal vs text-only):
-  - **Multimodal vision model**: `Read` displays PNGs directly into the model's visual context.
-    Use it for real visual verification of layouts, diagram arrows, and line-breaks.
-  - **Text-only model**: `Read` returns `Content filtered` or `当前模型不支持图片`. In this case,
-    fall back to geometry/text measurements and **clearly state to the user that direct visual
-    verification was bypassed due to model modality limitations**.
-- PowerShell 5.1: **no `&&`, no `||`, no ternary**. Chain with `;`.
-- **Inline PowerShell commands containing `%` are refused by the security filter**, with
-  `Error: Command blocked for security: cmd.exe %VAR% environment variable syntax is not PowerShell
-  syntax`. It also trips on harmless Python string formatting like `"page%02d.png" % i`. Fix: write
-  the script to a file with the **Write** tool, then run `& $py "$d\_script.py"` — do not inline it.
-- TeX logs are not clean UTF-8. Decode for inspection with
-  `[System.Text.Encoding]::GetEncoding(28591)`. Mojibake for CJK is expected and harmless —
-  judge correctness from the rendered page image, not from log text. When *parsing* a log in Python,
-  detect the encoding instead of hardcoding it: `raw[:2] in (b"\xff\xfe", b"\xfe\xff")` → `utf-16`,
-  else `utf-8` (the log may be written by either PowerShell `Out-File -Encoding unicode` or a Python
-  driver).
-- **`cmd.exe` / `.bat` are hard-blocked** by the security filter (`Command blocked for security:
-  cmd.exe cannot be used`), and a `.ps1` invoked as `& script.ps1` silently does nothing. A project's
-  `latex.bat` is therefore unusable here — drive the build with a **Python script** (see below).
-- **A background PowerShell task does not reliably honour `Set-Location`/`cd`.** Compute every path
-  absolutely and pass `cwd=` to `subprocess.run`; never rely on the inherited working directory
-  (symptom: the log file is deleted-then-never-rewritten and the build "fails" instantly).
+## Discover the toolchain
 
-## Build the document
+Do not hard-code a TeX or Python install path.
 
-Always 3 xelatex passes; 2 is not enough once `biblatex`/`\newterm` are in play.
-**If the project has an index (`\makeindex` / `main.idx`), it is 5 steps, not 3** — see below.
+- `xelatex`, `biber`, and `texindy` come from `PATH`. If they are not on
+  `PATH`, set `TEXLIVE_BIN` to the TeX Live `bin` directory. The driver
+  `scripts/build_and_check.py` checks both `xelatex` and `xelatex.exe` there.
+- Python is whatever `python` resolves to. PDF inspection needs `pymupdf`
+  (`import pymupdf`). Install it into that environment; do not assume a
+  particular managed interpreter.
+- Probe the shell you actually have. Some agent sandboxes lack `grep` or
+  refuse `cmd.exe`. A Python driver is the portable path for the build.
+- On Windows PowerShell 5.1 there is no `&&`. `Set-Content` can write GB2312
+  or a UTF-8 BOM and corrupt a `.tex` file. Write project text with the
+  editor or with Python (`utf-8`, no BOM), and preserve the file's existing
+  newline. Do not treat those Windows traps as facts about every machine.
+- Whether you can see a rendered PNG depends on the running model, not on a
+  fixed tool. Try one `Read` of a page image. If it is refused, say so and
+  fall back to text and geometry. Do not claim a visual check you did not do.
+- TeX logs are not reliably UTF-8. When parsing in Python, if the first two
+  bytes are `FF FE` or `FE FF`, decode as UTF-16; otherwise decode as UTF-8
+  with replacement. Mojibake of CJK in the log is harmless; judge the page.
 
-```powershell
-$d = "<the directory containing main.tex>"
-Set-Location $d
-Remove-Item "main.aux","main.bcf","main.log","main.out","main.toc","main.run.xml" -ErrorAction SilentlyContinue
-& "D:\texlive\2026\bin\windows\xelatex.exe" -interaction=nonstopmode -file-line-error main.tex *> "build1.log"
-if (Test-Path "main.bcf") { & "D:\texlive\2026\bin\windows\biber.exe" main *> "build_biber.log" }
-& "D:\texlive\2026\bin\windows\xelatex.exe" -interaction=nonstopmode -file-line-error main.tex *> "build2.log"
-& "D:\texlive\2026\bin\windows\xelatex.exe" -interaction=nonstopmode -file-line-error main.tex *> "build3.log"
+## Complete build
+
+For `mathtranslation.cls` (ctexbook v3.x) the engine is XeLaTeX, not pdfLaTeX.
+This is the same sequence as the root skill, `references/workflow.md`, and the
+review checklist:
+
+```text
+xelatex → xelatex → biber → xelatex → xelatex
 ```
 
-- `-file-line-error` is what makes `./file.cls:69: message` appear — keep it.
-- Do **not** use `-halt-on-error` while diagnosing: you want to see every error in one run.
-- Judge success on **build3**, not build1 (`Citation undefined` in pass 1 is normal).
+If `<job>.idx` exists, insert `texindy` immediately before the final
+`xelatex`. `texindy` is Perl and dies on a UTF-8 locale (`exit 2`, no `.ind`
+written). Force the C locale for that step only:
 
-### Index step (omit only if there is no `main.idx`)
-
-`texindy` must run **between** the passes that write and read `main.ind`, i.e. the real order is
-`xelatex → biber → xelatex → texindy → xelatex` (5 steps). Skipping it does **not** error — LaTeX
-silently re-uses the *previous* `main.ind`, so the printed index keeps stale/`??` page numbers and a
-"successful" build is actually wrong. **Treat a missing `texindy` step as a silent-corruption bug.**
-
-`texindy` is a Perl script and **dies on a UTF-8 locale** (`perl: warning: Setting locale failed`,
-exit code 2, no `main.ind` written). Always force the C locale for this one step:
-
-```powershell
-$env:LC_ALL="C"; $env:LANG="C"; $env:LC_CTYPE="C"
-& "D:\texlive\2026\bin\windows\texindy.exe" -M texindy -I xelatex -C utf8 main.idx
-Remove-Item Env:LC_ALL,Env:LANG,Env:LC_CTYPE
+```text
+LC_ALL=C LANG=C LC_CTYPE=C texindy -M texindy -I xelatex -C utf8 <job>.idx
 ```
 
-Verify afterwards: `main.ind` exists **and** its `\indexentry` lines carry real page numbers.
-Then confirm on the rendered index page that numbers are printed, not `??`.
+Skipping `texindy` does not error. LaTeX silently reuses the previous `.ind`,
+so the printed index keeps stale or `??` page numbers. Treat a missing index
+step as a silent-corruption bug. Omit `biber` when there is no `.bcf`, and
+omit `texindy` when there is no `.idx`.
 
-> **The `imakeidx` warning "Remember to run xelatex again after calling texindy" is NOT evidence that
-> the index is stale — it is timestamp-based and fires on every build**, because each `xelatex` pass
-> rewrites `main.idx` and thereby makes it newer than `main.ind`. Settle it by **content, not by the
-> warning**: hash `main.idx`, rerun `texindy` (C locale) and hash `main.ind` — if that hash is
-> unchanged, the index already matches the aux page numbers; then rerun `xelatex` and hash `main.idx`
-> again — if unchanged too, the run has converged and you stop. Do **not** enter a build loop chasing
-> this message.
+Judge success on the **last** `xelatex`, not the first (`Citation undefined`
+on pass 1 is normal).
 
-### Do NOT pass `-output-directory` when the project path is non-ASCII
+`-file-line-error` is what makes `./file.cls:69: message` appear. Keep it.
+Do not use `-halt-on-error` while diagnosing: you want every error in one run.
 
-`xelatex -output-directory="D:\…\中文目录"` fails fatally before doing any work:
+`bash tools/build.sh full` is the book's driver only when that file exists and
+implements this sequence. This skill does not contain it. Otherwise:
 
-```
-! I can't write on file `main.log'.
-... putenv(TEXMF_OUTPUT_DIRECTORY=…) …
+```bash
+python <this-skill>/scripts/build_and_check.py <project_dir>
 ```
 
-and returns non-zero with no PDF. TeX cannot handle the non-ASCII value in the environment
-variable. **Fix: don't pass the flag at all.** Change the *working directory* instead
-(`Set-Location $d` / `subprocess.run(..., cwd=$d)`); every tool then writes to cwd by default.
+The job name defaults to `main` (`MT_JOB` overrides it). The script prints a
+verdict, writes `_build_report.txt`, and exits non-zero if any counter is
+non-zero.
 
-Independently of the non-ASCII failure, `-output-directory` is also a **silent-staleness trap**:
-it redirects the PDF/aux/TOC to the given directory while the `bookmark`/`.out` write can land
-elsewhere (or not happen), so the freshly written PDF embeds an **old bookmark tree** — the PDF and
-`.aux` get new mtimes and only `.out` stays stale. Always build with cwd = project dir and no
-`-output-directory` flag.
+### The index warning is not proof the index is stale
 
-### Running the pipeline from a script: prefer the Bash tool over PowerShell
+The `imakeidx` warning "Remember to run xelatex again after calling texindy"
+is timestamp-based and fires on every build, because each `xelatex` rewrites
+`<job>.idx` and makes it newer than `<job>.ind`. Settle it by content: hash
+the `.idx`, rerun `texindy` (C locale), hash the `.ind`. If that hash is
+unchanged, the index already matches. Do not loop on the warning.
 
-The claim "use PowerShell for every shell step" is too strong. The Bash tool *can* launch
-executables by absolute path perfectly well — and in many sessions the **coreutils work too** (probe
-first, as in "Environment facts"). A Python driver invoked as
+### Do not pass `-output-directory` when the project path is non-ASCII
 
-```
-"C:/Users/asus/.workbuddy/binaries/python/versions/3.13.12/python.exe" "D:/.../build_and_check.py"
-```
+`xelatex -output-directory` with a non-ASCII path can fail before any work
+(`I can't write on file main.log`) because TeX puts that path in the
+environment. Build with the working directory set to the project and no
+`-output-directory` flag. The flag is also a staleness trap: the PDF and aux
+move, while `bookmark` / `.out` can stay behind, so the new PDF embeds an old
+bookmark tree.
 
-is a **more reliable channel than PowerShell** for anything that touches text encoding.
+### Do not inline a regex through the shell
 
-**Which shell for what — decided by probe on 2026-09-30; the criteria are the encoding guarantees,
-not taste:**
-
-| task | use | why |
-|---|---|---|
-| the LaTeX toolchain (`xelatex` / `biber` / `texindy` / `splitindex`) | **Bash** | the project's `_build.sh` already pins PATH and the UTF-8 locale; `set -e` semantics |
-| file enumeration / move / archive / bulk rename | **Bash** or **Python** | `os.replace()` is instant and reversible; `rm` hits a per-turn quota |
-| reading & writing `.tex` / `.md` text | **Python**, or the **Write/Edit** tool | the *only* way to guarantee UTF-8-no-BOM **and** CRLF at once |
-| wide regex sweeps over many files | **Bash `grep`** with the pattern **in a file**, or the **Grep** tool | inline patterns lose a backslash level to the shim |
-| `.NET`, COM, Win32 object queries | **PowerShell** | its one genuinely irreplaceable niche |
-| registry read/write | **Python `winreg`** — *not* PowerShell | can be JSON-dumped and replayed; `reg.exe` is blacklisted |
-| event log | Bash `wevtutil`, or PowerShell `Get-WinEvent` | both verified working; `wevtutil` output is cleaner |
-| disk / system inventory | **PowerShell** | `Get-Volume` / `Get-CimInstance` verified working (an older note claiming they silently return empty is **wrong**) |
-| HTTP fetch | the **WebFetch** tool, then `curl` in Bash, then PowerShell | PS needs `$ProgressPreference='SilentlyContinue'` first |
-| a script the user double-clicks | `.cmd` (CRLF) or `.ps1` (pure ASCII) | it is executed by *them*, not by a tool |
-
-**Three hard rules that follow:**
-
-1. **Never invoke `powershell.exe` from Bash** — the security filter refuses it
-   ("Invoking PowerShell from Bash bypasses PowerShell security checks").
-2. **Never write project text from PowerShell** (GB2312 / BOM, see "Environment facts").
-3. **Re-probe capability instead of trusting a note.** Shell abilities in this sandbox have changed
-   between sessions in *both* directions — `Get-Volume` used to return nothing and now works; the
-   Bash shim used to lose coreutils and now usually has them. One probe line
-   (`date && ls -1 | head -1` in Bash; `"$($PSVersionTable.PSVersion)"` plus one file listing in
-   PowerShell) settles it in a second, and either can change *within* a session.
-   And when a Bash command fails with **no output at all**, suspect an unset PATH first: without
-   `export PATH=...` the shim's `ls`/`dirname` fail silently, so only the downstream `head` reports
-   an error and the real cause is easy to miss.
-
-**A ready-made driver ships with this skill: `scripts/build_and_check.py`.** Run
-`python scripts/build_and_check.py <project_dir>` (defaults to cwd). It performs all 5 steps, applies
-the C locale to `texindy` only, counts every counter below (including both error patterns) and prints
-the verdict, also writing `_build_report.txt`; it exits non-zero if anything is non-zero.
-
-Writing your own instead: use the **Write** tool (never inline a `%`-containing command) and have it
-call `subprocess.run([...], cwd=WD, capture_output=True)`. Decode output with
-`(p.stdout or b"").decode("utf-8","replace")` — `texindy`'s output is not valid UTF-8 and a plain
-`.decode()` raises `UnicodeDecodeError`, and `p.stdout is None` crashes naive code.
-
-> **TRAP — a heredoc is `bash -c` in disguise: `python - <<'PY' … PY` also eats backslashes.**
-> Quoting the delimiter (`<<'PY'`) stops *shell expansion*, but the Bash tool's own wrapper still
-> strips a backslash level before python sees it, so a regex like `re.finditer(r'\\hypertarget\{…\}')`
-> dies with `re.PatternError: bad escape \h at position 0`. The same heredoc run through a *script
-> file* is fine. **Rule: anything containing a regex, a LaTeX macro, or a Windows path goes into a
-> `.py` file written with the Write tool — never into `python -c` and never into a heredoc.**
->
-> The same stripping makes a *correct* pattern test as broken: `printf '%s\n' 'X:^\\item'` echoes
-> back `X:^\item`. If a grep you just proved right on disk returns 0 inline, this is why — put it in
-> a file and re-run before changing the pattern. (Conversely, a pattern sitting in a real script file
-> is delivered verbatim, which is how `grep -c '^ *\\item'` correctly counts 546 xindy entries whose
-> `\item` lines are *indented*. A summary grep that silently reports `0` is worse than no summary at
-> all.)
+A heredoc or `python -c` wrapped by some agent shells strips a backslash, so
+`\\hypertarget` becomes a broken pattern and a correct grep reports 0. Write
+the script to a file. The same stripping makes a pattern you just proved on
+disk look broken when typed inline.
 
 ## Scan the log
 
+`scripts/build_and_check.py` already counts the patterns below on the **last**
+`<job>.log`. The PowerShell fragment is only an illustration for a Windows
+shell; the log to read is that final log, not an intermediate pass. On other
+systems use `grep -cE`.
+
 ```powershell
-$t = [System.IO.File]::ReadAllText("$d\build3.log", [System.Text.Encoding]::GetEncoding(28591))
+$t = [System.IO.File]::ReadAllText("$d\main.log", [System.Text.Encoding]::GetEncoding(28591))
 $ls = $t -split "`r?`n"
 "errors: "   + ($ls | Where-Object { $_ -match '^! ' -or $_ -match ':\d+: ' }).Count
 "overfull: " + ($ls | Where-Object { $_ -match '^Overfull \\hbox' }).Count
@@ -207,7 +112,7 @@ $ls | Where-Object { $_ -match 'undefined|Output written' }
 ```
 
 A clean verdict looks like: `LaTeX Error` = 0, `Overfull/Underfull \hbox` = 0,
-`Missing character` = 0, `Font shape ... not available` = 0, `undefined` = 0 on pass 3.
+`Missing character` = 0, `Font shape ... not available` = 0, `undefined` = 0 on the last pass.
 
 > **TRAP — `grep -c '^! '` is NOT a sufficient error check.** Under `-file-line-error`
 > (which you are told to keep above) most errors are printed as
@@ -240,7 +145,7 @@ never assigned (`\setCJKsansfont` / `\setCJKmonofont` missing) and text silently
 
 ## Visual verification (mandatory before reporting success)
 
-Write a small script and run it with the managed Python:
+Write a small script and run it with the project Python (`pymupdf` installed):
 
 ```python
 import os, pymupdf

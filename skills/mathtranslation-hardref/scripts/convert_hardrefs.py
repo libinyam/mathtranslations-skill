@@ -1,28 +1,37 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Convert hard-coded theorem/equation references to clickable \\ref/\\eqref.
+"""Convert hard-coded theorem/equation references to clickable commands.
 
-Safe mapping rule: a reference is converted only when a UNIQUE label matches on
-(1) same file scope (the appended paper partgf1+partgf2 is one continuous scope),
-(2) exact printed number (read from main.aux), (3) matching environment type.
+This script targets the **legacy** split-file layout (``part*.tex`` by default),
+not a ``mathtranslation.cls`` v3.x / ctexbook book unless that book actually
+uses the same files and the ``\\thmref``-style macros this script emits.
 
-Counter model (mathtranslation.cls): theorem-like envs share one counter displayed
-as "subsection.theorem"; the counter RESETS per subsection; counters CARRY across
-\\input files, so simulate the full chapter chain in main.tex order. Equations are
-globally sequential in the main book and reset+continuous across the appended paper.
+Safe mapping rule: convert only when a UNIQUE label matches on
+(1) the same file, or a counter-sharing set named in MT_GF_PARTS,
+(2) the exact printed number from main.aux, (3) the matching environment type.
 
-Dry-run by default; use --apply to rewrite the .tex files in place.
-Usage:  python convert_hardrefs.py [--apply]   (run from the translated/ directory)
+Configure:
+    MT_ROOT       project directory (default: cwd)
+    MT_PART_GLOB  glob relative to MT_ROOT (default: part*.tex)
+    MT_GF_PARTS   comma-separated relative paths that share one counter scope
+                  (default: empty). Example, only if the book has an appended
+                  paper that continues the counters: partgf1.tex,partgf2.tex
+    MT_AUX        aux path relative to MT_ROOT (default: main.aux)
+
+Dry-run by default; ``--apply`` rewrites files in place.
 """
+import glob
 import re, sys, os
 from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-# Default to the directory this script is run from; allow override via env if needed.
 ROOT = os.environ.get("MT_ROOT", os.getcwd())
-AUX = os.path.join(ROOT, "main.aux")
-PARTS = sorted(f for f in os.listdir(ROOT) if re.match(r"part.*\.tex$", f))
-GF = {"partgf1.tex", "partgf2.tex"}
+AUX = os.path.join(ROOT, os.environ.get("MT_AUX", "main.aux"))
+_glob = os.environ.get("MT_PART_GLOB", "part*.tex")
+PARTS = sorted(
+    os.path.relpath(p, ROOT)
+    for p in glob.glob(os.path.join(ROOT, _glob))
+)
+GF = {p.strip() for p in os.environ.get("MT_GF_PARTS", "").split(",") if p.strip()}
 
 label_num = {}
 if os.path.exists(AUX):
@@ -154,4 +163,12 @@ def main():
     print(f"\n##### TOTAL convert={total_conv}  skip={total_skip}  (apply={apply})")
 
 if __name__ == "__main__":
+    if not PARTS:
+        sys.exit(
+            "no files matched %s under %s. This converter expects the legacy "
+            "part*.tex layout. Set MT_PART_GLOB only after reading the skill: "
+            "mathtranslation.cls v3.x (ctexbook) does not use the \\thmref "
+            "macros this script writes unless the supplied class defines them."
+            % (_glob, ROOT)
+        )
     main()

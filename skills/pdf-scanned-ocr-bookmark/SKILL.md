@@ -13,7 +13,13 @@ agent_created: true
 
 # Scanned PDF -> OCR text layer -> faithful bookmarks
 
-Windows / WorkBuddy environment. Isolated python venv + onnxruntime.
+The pipeline scripts named below (`ocr_batch.py`, `render_pages.py`, `winocr.ps1`,
+`winocr_toc.py`, `heads2.py`, `precise.py`, `tlbmk.py`, `build_t1.py`, and the
+`wocr_*` helpers) are **not in this repository**. This file is the method. Do
+not invent those scripts. If a book project already has them, point them at
+the PDF you were given.
+
+Use a virtualenv and the `python` on `PATH`. The WinRT fallback is Windows-only.
 
 ## 0. Why not Foxit/Adobe built-in OCR
 Foxit PDF Editor's OCR is a GUI plugin (`plugins\OCRRecognition.fpi` +
@@ -24,8 +30,9 @@ cannot write custom bookmarks. Adobe Acrobat OCR is likewise not scriptable via 
 
 ## 1. Environment (one-time)
 ```bash
-PYV="C:/Users/asus/.workbuddy/binaries/python/envs/default/Scripts/python.exe"
-"$PYV" -m pip install -i https://pypi.org/simple --upgrade onnxruntime rapidocr pymupdf
+python -m venv .venv
+.venv/bin/python -m pip install --upgrade onnxruntime rapidocr pymupdf
+# Windows: .venv\Scripts\python.exe -m pip install --upgrade onnxruntime rapidocr pymupdf
 ```
 - rapidocr 3.x bundles PP-OCRv6 models (`.../rapidocr/models/*.onnx`), fully offline.
 - API: `from rapidocr import RapidOCR; eng=RapidOCR(); r=eng(img);
@@ -40,8 +47,9 @@ PYV="C:/Users/asus/.workbuddy/binaries/python/envs/default/Scripts/python.exe"
 Phase 1 (multiprocess Pool): render page with `page.get_pixmap(dpi=300)` ->
 `np.frombuffer(pix.samples,...).reshape(h,w,pix.n)[:,:,:3]` -> RapidOCR -> collect
 `(boxes, txts)` per page; save to a `--cache` pickle (resume).
-Phase 2 (single): for each page `page.insert_font(fontname="oc",
-fontfile=r"C:\Windows\Fonts\msyh.ttc")` then per line
+Phase 2 (single): for each page `page.insert_font` with a CJK font you actually
+have (on Windows, Microsoft YaHei `msyh.ttc` is one such file; elsewhere use
+the path `fc-list :lang=zh` returns, or pass it in). Then per line
 `page.insert_text((x0,y1), text, fontname="oc", fontsize=~h*0.82, render_mode=3)`
 (invisible). `doc.save(out, garbage=3, deflate=True)`.
 Also dump a sidecar `.txt` (`===== PAGE n =====` + text) for TOC parsing.

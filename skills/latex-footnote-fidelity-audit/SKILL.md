@@ -93,7 +93,10 @@ Check all three; fixing only the first is the classic mistake.
    the collection threshold, and duplicate numbers (a repeated number silently
    overwrites the earlier note in a number-keyed dict).
 2. `scripts/check_footnote_text.py <project-root> <n>...` — for each OCR note, look
-   for its words in `chapters/ch0N.tex`. Reports `LOST`/`OK` per chapter.
+   for its words in the chapter `.tex`. The default layout is `src/chN.blocks.md`
+   and `chapters/chNN.tex`. Override with `MT_OCR_BLOCKS` and `MT_CHAPTER_TEX`
+   (`{n}` format). With no chapter numbers it discovers `chN.blocks.md`; it does
+   not assume chapters 1–7. Reports unmatched notes per chapter.
 3. Compare **counts**, not just text: the number of `\footnote{` in each `.tex`
    must equal the number of distinct notes the OCR recorded. A mismatch is the
    fastest signal; the text probe tells you *which* one went missing.

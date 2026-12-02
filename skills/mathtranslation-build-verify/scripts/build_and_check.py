@@ -1,29 +1,49 @@
 # -*- coding: utf-8 -*-
-"""Full build + log verdict for a LaTeX book project (Windows / WorkBuddy).
+"""Complete build + log verdict for a mathtranslation.cls project.
 
 Usage:  python build_and_check.py [project_dir]
-        (defaults to the current working directory; MUST contain main.tex)
+        project_dir defaults to the current working directory and must contain
+        <job>.tex (job defaults to ``main``; override with MT_JOB).
 
-Order:  xelatex -> biber -> xelatex -> texindy(C locale) -> xelatex.
-Never passes -output-directory (fatal on non-ASCII project paths).
-cwd is set to the project dir, so every tool writes there by default.
+Sequence (XeLaTeX, never pdfLaTeX):
 
-Verdict is printed and also written to _build_report.txt in the project dir.
-Exit code 0 iff every counter below is zero.
+    xelatex → xelatex → biber (if <job>.bcf) → xelatex
+    → texindy (only if <job>.idx; C locale) → xelatex
+
+Engines are taken from PATH. If they are not on PATH, set TEXLIVE_BIN to the
+TeX Live bin directory (the script tries both ``xelatex`` and ``xelatex.exe``
+there). It never passes ``-output-directory``.
+
+This driver is optional. It does not replace a book project's own
+``tools/build.sh``, which is not part of this skill.
+
+Verdict is printed and written to ``_build_report.txt``. Exit code 0 iff every
+counter below is zero. Judge the last xelatex log, which is what is parsed.
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 
 BASE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
-TL = os.environ.get('TEXLIVE_BIN', r'D:\texlive\2026\bin\windows')
-os.chdir(BASE)
+JOB = os.environ.get('MT_JOB', 'main')
+BIN = os.environ.get('TEXLIVE_BIN')
 
-XL = os.path.join(TL, 'xelatex.exe')
-BI = os.path.join(TL, 'biber.exe')
-IX = os.path.join(TL, 'texindy.exe')
+
+def tool(name):
+    if BIN:
+        for cand in (os.path.join(BIN, name), os.path.join(BIN, name + '.exe')):
+            if os.path.isfile(cand):
+                return cand
+    found = shutil.which(name)
+    if not found:
+        sys.exit(
+            'cannot find %s on PATH. Install TeX Live or set TEXLIVE_BIN '
+            'to its bin directory.' % name
+        )
+    return found
 
 
 def run(name, args, env=None):
@@ -36,23 +56,33 @@ def run(name, args, env=None):
     if r.returncode != 0:
         tail = (r.stdout or b'').decode('utf-8', 'replace').splitlines()[-25:]
         print('  --- tail ---')
-        for l in tail:
-            print('   ', l[:160])
+        for line in tail:
+            print('   ', line[:160])
     return r.returncode
 
 
-rcs = []
-rcs.append(run('xelatex-1', [XL, '-interaction=nonstopmode', '-file-line-error', 'main.tex']))
-if os.path.exists(os.path.join(BASE, 'main.bcf')):
-    rcs.append(run('biber', [BI, 'main']))
-rcs.append(run('xelatex-2', [XL, '-interaction=nonstopmode', '-file-line-error', 'main.tex']))
-if os.path.exists(os.path.join(BASE, 'main.idx')):
-    # texindy is Perl: it dies on a UTF-8 locale, so force the C locale for this step only.
-    rcs.append(run('texindy', [IX, '-M', 'texindy', '-I', 'xelatex', '-C', 'utf8', 'main.idx'],
-                   env={'LC_ALL': 'C', 'LANG': 'C', 'LC_CTYPE': 'C'}))
-rcs.append(run('xelatex-3', [XL, '-interaction=nonstopmode', '-file-line-error', 'main.tex']))
+if not os.path.isfile(os.path.join(BASE, JOB + '.tex')):
+    sys.exit('no %s.tex in %s' % (JOB, BASE))
 
-log = open('main.log', encoding='utf-8', errors='replace').read()
+XL = tool('xelatex')
+tex_args = ['-interaction=nonstopmode', '-file-line-error', JOB + '.tex']
+rcs = []
+rcs.append(run('xelatex-1', [XL] + tex_args))
+rcs.append(run('xelatex-2', [XL] + tex_args))
+if os.path.exists(os.path.join(BASE, JOB + '.bcf')):
+    rcs.append(run('biber', [tool('biber'), JOB]))
+rcs.append(run('xelatex-3', [XL] + tex_args))
+if os.path.exists(os.path.join(BASE, JOB + '.idx')):
+    # texindy is Perl and dies on a UTF-8 locale. Force C for this step only.
+    rcs.append(run(
+        'texindy',
+        [tool('texindy'), '-M', 'texindy', '-I', 'xelatex', '-C', 'utf8', JOB + '.idx'],
+        env={'LC_ALL': 'C', 'LANG': 'C', 'LC_CTYPE': 'C'},
+    ))
+rcs.append(run('xelatex-final', [XL] + tex_args))
+
+log_path = os.path.join(BASE, JOB + '.log')
+log = open(log_path, encoding='utf-8', errors='replace').read()
 # Under -file-line-error most errors are `./file.tex:NN: msg` with NO leading `!`,
 # so BOTH patterns must be counted (see SKILL.md).
 checks = [
@@ -79,5 +109,6 @@ lines.append('  %-22s: %s' % ('return codes', rcs))
 lines.append('  %-22s: %s' % ('VERDICT', 'CLEAN' if bad == 0 else 'PROBLEMS (%d)' % bad))
 out = '\n'.join(lines)
 print('\n' + out)
-open('_build_report.txt', 'w', encoding='utf-8').write(out + '\n')
+report = os.path.join(BASE, '_build_report.txt')
+open(report, 'w', encoding='utf-8').write(out + '\n')
 sys.exit(0 if bad == 0 else 1)

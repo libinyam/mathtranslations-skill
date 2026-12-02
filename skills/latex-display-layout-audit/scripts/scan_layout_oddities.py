@@ -14,9 +14,15 @@ Reports:
 import re, sys, glob, os
 
 ENVS = ['align','align*','aligned','alignat','alignat*','gather','gather*','gathered',
-        'multline','multline*','eqnarray','eqnarray*','split','yoslines',
+        'multline','multline*','eqnarray','eqnarray*','split',
         'flalign','flalign*','displaylines']
+# A book may define its own display environment. Pass the names in
+# MT_EXTRA_DISPLAY_ENVS (comma-separated). One re-typeset book used `yoslines`;
+# that name is not assumed here.
 NUMBERED = {'align','gather','multline','flalign','alignat','eqnarray'}
+_extra = os.environ.get('MT_EXTRA_DISPLAY_ENVS', '')
+if _extra.strip():
+    ENVS.extend(name.strip() for name in _extra.split(',') if name.strip())
 
 
 def scan_file(path):

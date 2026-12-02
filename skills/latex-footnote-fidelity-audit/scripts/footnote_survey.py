@@ -39,6 +39,10 @@ SUP = {'\u00b9': '1', '\u00b2': '2', '\u00b3': '3', '\u2070': '0',
        '\u2074': '4', '\u2075': '5', '\u2076': '6', '\u2077': '7',
        '\u2078': '8', '\u2079': '9'}
 
+if len(sys.argv) < 2:
+    sys.exit('usage: python footnote_survey.py <block-file> [FN_TOP]\n'
+             'FN_TOP defaults to 950, a starting guess in OCR pixels, not a '
+             'constant of any book. Pass the threshold this dump actually needs.')
 path = sys.argv[1]
 fn_top = float(sys.argv[2]) if len(sys.argv) > 2 else 950.0
 
@@ -98,9 +102,9 @@ if not found:
 for (pg, tok), ctx in sorted(found.items()):
     print('   p%-5s %-14s ...%s' % (pg, tok, ctx))
 print()
-print('   reminder: a reference need not contain a caret at all -- the book')
-print('   used ``$\\theta$`` for a 6 and ``^{\\S}`` for a 9.  Read the original')
-print('   page text layer (pdftotext -layout) when a note is still missing.')
+print('   reminder: a reference need not contain a caret at all. One scanned')
+print('   book used ``$\\theta$`` for note 6 and a broken ``^{\\S}`` for note 9.')
+print('   Read the original page when a note is still missing.')
 
 print()
 print('== footnote numbers that repeat (a {number: text} dict would collide) ==')

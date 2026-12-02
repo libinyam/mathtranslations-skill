@@ -36,10 +36,14 @@ edition. Do not hard-code visible numbers in prose.
 
 The current template expects:
 
-- **XeLaTeX**, run through the project build script `tools/build.sh full`
-  (xelatex ×2 → biber → xelatex ×2). A lone `xelatex` invocation will not
-  resolve the table of contents, cross-references, the biblatex bibliography,
-  or the terminology index.
+- **XeLaTeX**, not pdfLaTeX. A complete build is
+  `xelatex → xelatex → biber → xelatex → xelatex`. If the project writes a
+  `.idx`, insert `texindy` (with `LC_ALL=C`) immediately before the final
+  `xelatex`. A lone `xelatex` invocation will not resolve the table of
+  contents, cross-references, the biblatex bibliography, or the terminology
+  index. `tools/build.sh` is not in this skill. If the book project has
+  `bash tools/build.sh full`, use it when it runs that sequence. See
+  [workflow.md](workflow.md).
 - `mathtranslation.cls`, which wraps **`ctexbook`** — so `\part`/`\chapter`/
   `\section`/`\subsection` are real, native levels. Do not fake a chapter with
   `\section` (the v1.2 convention); use `\chapter` directly.
@@ -183,9 +187,11 @@ Figure handling follows this priority, and the figures must be **clear**:
 
 1. When the source PDF is a clean **vector** PDF, re-render the figure region
    at high resolution (400 DPI) from the original and autocrop — `pymupdf`
-   (`fitz`) gives perfect clarity with no raster blur. Use the project's
-   `tools/figcrop.py` to locate each `Fig. N.M` caption, crop its bounding box,
-   and autotrim whitespace to `images/fig/fig-X-Y.png`.
+   (`fitz`) gives perfect clarity with no raster blur. If the book project
+   provides `tools/figcrop.py`, use it to locate each `Fig. N.M` caption, crop
+   its bounding box, and autotrim whitespace to `images/fig/fig-X-Y.png`.
+   That script is not part of this skill; otherwise crop with `pymupdf`
+   yourself.
 2. Redraw simple figures with ordinary TikZ; rebuild every commutative diagram,
    morphism diagram, category diagram, pullback/pushout square, and similar
    arrow-and-node diagram in a `tikzcd` environment — never as a screenshot.
@@ -193,8 +199,9 @@ Figure handling follows this priority, and the figures must be **clear**:
    boundaries), feed a hand-verified `bbox` through an override table such as
    `tools/_figoverride.json` rather than editing the source.
 
-After cropping, repoint every `\includegraphics` with
-`tools/rewire_figures.py` (back up `chapters/` first). Distinguish a real
+After cropping, repoint every `\includegraphics`. If the book project
+provides `tools/rewire_figures.py`, use it (back up `chapters/` first). That
+script is not part of this skill. Distinguish a real
 figure caption `Fig. N.M` from an explanatory paragraph that merely begins with
 "Figure N.M …".
 
@@ -232,11 +239,15 @@ figure caption `Fig. N.M` from an explanatory paragraph that merely begins with
 3. Compile the unchanged project once to establish a baseline.
 4. Replace all cover metadata and keep the `\Translator 翻译及重排` credit line.
 5. Import the source structure; remap counters (above) to match the edition.
-6. Crop figures with `tools/figcrop.py`, then repoint with
-   `tools/rewire_figures.py` (back up first).
+6. Crop figures (the project's `tools/figcrop.py` if it exists; otherwise
+   `pymupdf`) and repoint `\includegraphics`. Neither crop script is bundled
+   here.
 7. Use `\newterm` once per indexed concept; keep long-proof and
    exercise-answer link pairs balanced.
 8. Typeset display math with `align`-family environments, ordered lists with
    `enumerate`, Chinese quotes with the TeX ligatures.
-9. Put `\printterminology` last; run `tools/build.sh full`; compare the
-   generated PDF with both the source PDF and the expected numbering.
+9. Put `\printterminology` last; run the complete build
+   (`xelatex → xelatex → biber → xelatex → xelatex`, plus `texindy` before the
+   last pass when a `.idx` exists); compare the generated PDF with both the
+   source PDF and the expected numbering. Use the book's `tools/build.sh full`
+   only when that script is present and implements this sequence.

@@ -55,9 +55,10 @@ For a new project:
 - otherwise choose a Unicode-capable Chinese TeX setup appropriate to the
   environment;
 - keep source assets and generated build artifacts separate;
-- establish a repeatable build command — for `mathtranslation.cls` projects use
-  `bash tools/build.sh full` (xelatex ×2 → biber → xelatex ×2); start from a
-  clean auxiliary state after any template or `main.tex` change;
+- establish a repeatable complete build, defined in the next section. For
+  `mathtranslation.cls` that is XeLaTeX, not pdfLaTeX. `tools/build.sh` is not
+  part of this skill; use it only when the book project supplies it and it
+  runs that sequence;
 - create a minimal sample containing Chinese prose, formulas, theorem
   environments, references, citations, and one figure before scaling up.
 
@@ -126,6 +127,12 @@ alignment, tags, cases, punctuation, and surrounding grammatical connections.
 Compare every symbol, subscript, superscript, delimiter, and quantifier. With
 the MathTranslations template, typeset display formulas in `align`, `aligned`,
 or `align*` environments and never place multiple `\[ \]` blocks side by side.
+Load `skills/latex-eq-numbering-audit/SKILL.md` when the numbers themselves
+must be checked against the original, and
+`skills/latex-display-layout-audit/SKILL.md` when the line breaks are wrong
+and the numbers must stay put. Load
+`skills/latex-ocr-math-defect-audit/SKILL.md` when a formula was copied from
+OCR and looks wrong; the page image is the authority, not the OCR dump.
 
 ### Figures And Tables
 
@@ -133,12 +140,15 @@ Follow the template's figure priority: when the source PDF is a clean vector
 PDF, re-render the figure region at 400 DPI with `pymupdf` and autocrop it as
 the preferred asset (perfect clarity, no raster blur); redraw simple figures
 with ordinary TikZ; rebuild arrow-and-node diagrams with `tikz-cd` (never
-screenshots of them). Use the project's `tools/figcrop.py` to locate each
-`Fig. N.M` caption and crop its bounding box to `images/fig/fig-X-Y.png`, then
-repoint `\includegraphics` with `tools/rewire_figures.py` (back up `chapters/`
-first). Translate captions and table text without changing data. Preserve labels
-and references. If an asset is missing, use an explicit placeholder and report it
-rather than inventing a replacement.
+screenshots of them). `tools/figcrop.py` and `tools/rewire_figures.py` are not
+in this skill. If the book project provides them, use them to locate each
+`Fig. N.M` caption, crop to `images/fig/fig-X-Y.png`, and repoint
+`\includegraphics` (back up `chapters/` first). If they are absent, crop with
+`pymupdf` and repoint the graphics yourself. Translate captions and table text
+without changing data. Preserve labels and references. If an asset is missing,
+use an explicit placeholder and report it rather than inventing a replacement.
+Load `skills/latex-array-diagram-audit/SKILL.md` when an existing diagram may
+have the wrong arrows, rows, or an `array` that should be `tikzcd`.
 
 Rebuild commutative diagrams, morphism diagrams, category diagrams, exact
 diagrammatic sequences, and pullback or pushout squares with `tikz-cd`. Match
@@ -180,7 +190,86 @@ Maintain a short issue log for:
 Separate observed facts from proposed fixes. This makes editorial decisions
 reviewable and prevents quiet drift from the source.
 
-## 8. Deliver
+## Complete build
+
+For a `mathtranslation.cls` project (ctexbook v3.x) a complete build is
+XeLaTeX, not pdfLaTeX:
+
+```text
+xelatex → xelatex → biber → xelatex → xelatex
+```
+
+If the project writes a `.idx`, insert `texindy` immediately before the final
+`xelatex`, with `LC_ALL=C`, `LANG=C`, and `LC_CTYPE=C`:
+
+```text
+xelatex → xelatex → biber → xelatex → texindy → xelatex
+```
+
+Judge the last `xelatex` log. One `xelatex` pass, or `pdflatex`, is not a
+complete build. Skipping `texindy` when an `.idx` exists does not raise an
+error; LaTeX reuses the previous `.ind` and the index page numbers go stale.
+
+After a class or `main.tex` change, delete stale `*.aux`, `*.toc`, `*.out`,
+`*.bbl`, `*.bcf`, `*.run.xml` (and a stale `*.ind` when the index will be
+regenerated) before the first pass.
+
+`tools/build.sh` is not in this repository. If the book project has
+`bash tools/build.sh full`, read it and use it when it runs the sequence
+above. Otherwise run `xelatex`, `biber`, and `texindy` from `PATH`, or set
+`TEXLIVE_BIN` to the TeX Live `bin` directory.
+`skills/mathtranslation-build-verify/scripts/build_and_check.py` runs this
+sequence and summarizes the log. It does not replace a project build script,
+and it does not ship `mathtranslation.cls`.
+
+The same sequence is what the root `SKILL.md` and
+[review-checklist.md](review-checklist.md) mean by a complete build. Load
+`skills/mathtranslation-build-verify/SKILL.md` for the log traps (both error
+patterns, the `.ind` filename the log actually inputs, the non-ASCII
+`-output-directory` failure, the `texindy` locale).
+
+## Printed folio and PDF page
+
+Do not reuse another book's page offset.
+
+1. Open the PDF in PyMuPDF.
+2. On a body page, read the printed folio `F` from the running header or footer.
+3. Let `I` be that page's 0-based index. In the convention used by the
+   equation-number scripts, `folio = I - offset`, so `offset = I - F`.
+4. Repeat on a second body page. If the two offsets differ, the mapping is not
+   one constant (front matter, plates, blank pages). Build a table.
+5. Roman-numeral front matter does not follow the Arabic offset.
+
+Worked measurements, not defaults: one scanned analysis book had `offset = 16`
+(index 322 showed folio 306). One algebra translation used printed page =
+PDF page − 18 for the translation and − 21 for the original. Measure again.
+
+## 8. Run the specialized audits
+
+Before the handoff, load the skill that matches the defect. The table in the
+root `SKILL.md` is the map. In this workflow the usual order is:
+
+1. `latex-translation-fidelity-audit` — missing sections and bare
+   cross-references, before prose polish.
+2. `latex-eq-numbering-audit` and, separately,
+   `latex-display-layout-audit` — numbers, then line breaks that must not
+   change numbers.
+3. `latex-array-diagram-audit` for diagrams; `latex-footnote-fidelity-audit`
+   then `latex-ocr-math-defect-audit` for OCR notes and the math inside them.
+4. `mathtranslation-hardref` for hard-coded references. Read which class the
+   project actually uses: current `mathtranslation.cls` is ctexbook v3.x, not
+   a ctexart wrapper.
+5. `latex-bookmark-anchor-audit` when a bookmark or TOC entry jumps wrong.
+   The `\phantomsection` order is part of that skill.
+6. `mathtranslation-build-verify` for the complete build and a look at the PDF.
+7. `mathtranslation-cls-v31-upgrade` only when migrating a v1.x / ctexart
+   template onto the v3.x class.
+
+`math-pdf-bookmark` and `pdf-scanned-ocr-bookmark` apply to a folder of
+existing PDFs, not to compiling this translation. The pipeline scripts they
+name are not in this repository.
+
+## 9. Deliver
 
 A finished handoff should include the editable project, generated PDF when the
 toolchain permits, build instructions already present in the project, the

@@ -22,50 +22,72 @@ script-driven pass instead of error-prone manual editing.
   but references are still hard-coded.
 - Do NOT use this for the profile's two known false-positives (see Limitations).
 
-## Counter model (critical, non-obvious)
+## Which class you are on
 
-1. `mathtranslation.cls` wraps `ctexart`. Theorem-like environments (`theorem`, `proposition`,
-   `lemma`, `corollary`, `definition`, `remark`, `example`, `problem`) are declared with a
-   **shared** counter via a compatibility layer such as
-   `\newtheorem{proposition}[theorem]{命题}`.
-2. The displayed number is `\thetheorem = \arabic{subsection}.\arabic{theorem}`, i.e.
-   "**subsection.theorem**". The theorem counter **resets at each subsection**
-   (numberwithin-style), so within a subsection it is a local sequence 1,2,3...
-3. **Counters carry across `\input` files.** A chapter split into `part06a1.tex`,
-   `part06a2.tex`, `part06b.tex` continues the same subsection/theorem counters. Simulating
-   numbering for `part06b.tex` in isolation is WRONG — always simulate the full chapter chain
-   loaded in `main.tex` order. The appended paper (`partgf1`+`partgf2`) is one continuous
-   document (equation/subsection/theorem reset once before `partgf1`, then continuous).
-4. `\mtsubsec{...}` subheadings also increment the shared theorem counter and display
-   "subsection.theorem", sharing the sequence with theorems. `\mtsubsecn` does NOT increment.
-5. Equation numbers are sequentially global in the main book (1..N) and reset+continuous across
-   the appended paper. Use a global (non-GF) or combined-GF equation index accordingly.
+Current `mathtranslation.cls` **v3.x wraps `ctexbook`**, not `ctexart`. The
+root template reference is the contract: the class defaults theorem-like
+environments to per-section numbering (`X.M`). A book often remaps
+theorems, problems, and figures to per-chapter (`X.Y`) and leaves definitions
+at per-section (`X.M.K`) in `main.tex`. Reference commands are the project's
+(`\ref`, `\eqref`, `\autoref`, `\cref`), not a fixed `\thmref` family, unless
+the supplied class actually defines those macros.
+
+`scripts/convert_hardrefs.py` implements the **legacy ctexart / `part*.tex`**
+layout below and emits `\thmref`-style macros. Do not `--apply` it on a v3.x
+book unless those macros exist and `MT_PART_GLOB` matches the files. For v3.x,
+build the number→label map from field 1 of `\newlabel` in `main.aux` and
+replace with the project's reference command. The uniqueness rule below still
+applies. Read the class; do not assume subsection numbering.
+
+## Counter model for the legacy ctexart layout
+
+`convert_hardrefs.py` is written for this layout only.
+
+1. The old template wraps `ctexart`. Theorem-like environments share one
+   counter, often via `\newtheorem{proposition}[theorem]{命题}`.
+2. The displayed number in that layout is subsection.theorem, and the counter
+   resets at each subsection.
+3. **Counters carry across `\input` files.** Simulating one file in isolation
+   is wrong. Walk the files in `main.tex` order. If an appended paper
+   continues the same counters, list those files in `MT_GF_PARTS`
+   (comma-separated relative paths). The script does not assume any pair of
+   filenames.
+4. Some legacy classes provide `\mtsubsec`, which increments the shared
+   counter, and `\mtsubsecn`, which does not. Confirm in the class before
+   relying on either name.
+5. Equation numbers in that layout are often global in the main book and
+   continuous across the appended paper. Use the aux, not a guess.
 
 ## Safe mapping rule
 
 Convert a hard-coded reference to a command **only when there is a UNIQUE candidate** label
 satisfying ALL of:
 
-- **Same file** (or, for the appended paper, anywhere in `partgf1`+`partgf2`),
+- **Same file** (or anywhere in the counter-sharing set named by `MT_GF_PARTS`),
 - **Exact printed number** (read from `main.aux` `\newlabel{X}{{PRINTED}...}`),
 - **Matching environment type** — `定理`→`theorem`, `命题`→`proposition`, `引理`→`lemma`,
   `推论`→`corollary`, `定义`→`definition`, `注`→`remark`, `例`→`example`, `问题`→`problem`;
   equations `公式/式/方程 (N)`→`\eqref`.
 
-Ref commands (from the compatibility layer): `\thmref`, `\propref`, `\lemref`, `\corref`,
-`\defref`, `\remref`, `\exref`, `\probref`, plus `\eqref` for equations.
+On the legacy template, the compatibility macros are `\thmref`, `\propref`,
+`\lemref`, `\corref`, `\defref`, `\remref`, `\exref`, `\probref`, plus
+`\eqref` for equations. On v3.x, use the commands the class actually provides.
 
-Verify by recompiling **twice**; `0 Undefined reference` in the log proves every converted label
-resolves. Visually the rendered text is unchanged (e.g. `命题 1.6` → `\propref{x}` still prints
-"命题 1.6"), only now it is a hyperlink.
+Verify with the complete build (XeLaTeX: `xelatex → xelatex → biber → xelatex → xelatex`,
+plus `texindy` before the last pass when a `.idx` exists). `0 Undefined reference`
+on the **last** log proves every converted label resolves. Visually the rendered
+text is unchanged (e.g. `命题 1.6` still prints "命题 1.6"), only now it is a hyperlink.
 
 ## Workflow
 
-1. Compile twice to produce a current `main.aux`.
-2. Run `scripts/convert_hardrefs.py` (dry-run by default) from the `translated/` directory.
-   It prints per-file CONVERT / SKIP plans. Inspect the SKIP list.
-3. If the plan is sensible, run `python convert_hardrefs.py --apply` to rewrite the `.tex` files.
-4. Recompile twice; confirm `0 error`, `0 Undefined reference`.
+1. Run a complete build so `main.aux` has current printed numbers.
+2. For the legacy `part*.tex` layout only, run `scripts/convert_hardrefs.py`
+   (dry-run by default) with `MT_ROOT` set to the project. It prints per-file
+   CONVERT / SKIP plans. Inspect the SKIP list. Set `MT_PART_GLOB` and
+   `MT_GF_PARTS` when the layout is not the default glob.
+3. If the plan is sensible and the class defines the macros the script writes,
+   run `python convert_hardrefs.py --apply`.
+4. Run the complete build again; confirm `0 error`, `0 Undefined reference` on the last log.
 5. Re-run the audit to confirm the hard-coded-reference warning count dropped.
 
 ## References that must stay manual (do NOT auto-convert)
@@ -73,8 +95,10 @@ resolves. Visually the rendered text is unchanged (e.g. `命题 1.6` → `\propr
 - **Illustrative meta-text** inside the translator's note (e.g. `main.tex` "如``定理 3.4''") —
   intentionally literal, leave as-is.
 - **`章第 X.Y`** section references — no label exists; leave.
-- **Original book's 3-level numbering** such as `定理 1.3.2` — the translation uses 2-level
-  "subsection.theorem"; leave.
+- **A numbering scheme the translation does not use.** On the legacy
+  subsection.theorem layout, a source `定理 1.3.2` has no label of that shape;
+  leave it. On v3.x, compare with the remapped counters instead of assuming
+  two levels.
 - **Appendix single-number theorems** like `定理 13` — different numbering scheme; leave.
 - **References to unlabeled statements** (the target theorem has no `\label`). These need a
   human to (a) add `\label{...}` right after the target `\begin{env}`, then (b) re-run the
@@ -83,18 +107,24 @@ resolves. Visually the rendered text is unchanged (e.g. `命题 1.6` → `\propr
   an editorial discrepancy requiring a human decision (preserve the original word with `\thmref`
   to avoid changing the translated text, or fix the environment).
 
-## Limitations / known false-positives
+## Limitations
 
-The `mathtranslations` audit profile also emits two benign WARNINGs that should be ignored:
-- "expected a ctexart document class declaration" — `mathtranslation` wraps `ctexart`.
-- "\printterminology is not the final document content" — `\printterminology` is the final
-  content before `\end{document}`.
+The current `mathtranslations` audit accepts `\documentclass{mathtranslation}`
+(ctexbook) and the legacy `ctexart` template. A warning that it expected one
+of those two means the file is neither. It is not evidence that the class
+wraps `ctexart`.
+
+`\printterminology is not the final document content` fires only when
+non-whitespace remains between that call and `\end{document}`. If the call is
+last, there is no warning. Do not ignore a real one.
 
 ## Bundled resources
 
-- `scripts/convert_hardrefs.py` — the mapping/annotation script (dry-run + `--apply`). It reads
-  `main.aux` for printed numbers, tracks theorem/equation environments per file (with full
-  chapter-chain carryover for correct subsection numbers), and converts unique matches.
+- `scripts/convert_hardrefs.py` — legacy `part*.tex` layout only (dry-run + `--apply`).
+  `MT_ROOT`, `MT_PART_GLOB` (default `part*.tex`), `MT_GF_PARTS` (default empty),
+  `MT_AUX` (default `main.aux`). It reads printed numbers from the aux and emits
+  the legacy `\thmref`-style macros. Do not point it at a v3.x ctexbook tree
+  unless that class defines those macros.
 - `scripts/convert_bare_refs.py` — variant for **book classes** (AJbook.cls / ctexbook) whose
   theorem-like environments share ONE counter printed "section.item" and whose labels are
   `<type>:<chap><sec>.<item>`. Converts BARE printed numbers `(2.3)` / `见 3.25` / `(1.17, 1.22)`
@@ -148,7 +178,7 @@ Cross-chapter references:
   that points at *this* book must use the numeral the chapter headings actually print (here Roman
   `I`–`VIII`) and be clickable: `第 \ref{ch:VIII} 章`. The trap is that a finished translation often
   mixes styles for one and the same book — Chinese numerals, Roman, and bare `\ref{ch:X}` coexisting
-  (this project: 30 / 12 / 5). Sweep the **whole tree**, not just the chapter files: the Introduction
+  (one finished translation mixed the styles 30 / 12 / 5). Sweep the **whole tree**, not just the chapter files: the Introduction
   and the appendices carry some too.
   **Leave references to other books exactly as the original wrote them** — their numeral system is
   part of the citation. E.g. ANT / FT / Bucur–Deleanu / Artin–Tate print arabic (`ANT, Chapter 6` →
@@ -226,10 +256,12 @@ starts with `\index`), keep CRLF (`open(...,'wb')` after normalizing to `\r\n`),
 
 ## Pitfall: redefining theorem environments in an article-style child doc
 
-When building a *standalone article* on top of `mathtranslation.cls` (e.g. extracting the
-appendix paper from a book, `\documentclass{mathtranslation}` + own `\maketitle`), the class
-already declares `theorem/definition/lemma/corollary/proposition/remark/example/problem` with
-`[subsection]` counters. To re-declare them with your own numbering:
+When building a *standalone article* on top of an older `mathtranslation.cls` that
+still numbered theorems by subsection, the class already declares
+`theorem/definition/lemma/corollary/proposition/remark/example/problem` with
+`[subsection]` counters. **v3.x is ctexbook and numbers by section unless
+`main.tex` remaps the counters; inspect the supplied class before assuming
+`\cl@subsection`.** To re-declare them with your own numbering:
 
 - DO `\let\theorem\relax\let\endtheorem\relax` (undefine env commands only).
 - DO NOT `\let\c@theorem\relax` (do NOT kill the counters!). The cls registered these

@@ -1,25 +1,33 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Verify flagged (chapter.section) numbering against the ORIGINAL book, section-bounded.
+"""Verify flagged (chapter.section) numbering against the original book.
 
-For each flagged section we print our rendered sequence (from main.aux) next to the
-original book's extracted tag sequence for exactly that section (bounded by the next
-section's heading).
+Prints the rendered sequence from the aux next to the original's tag sequence
+for that section, bounded by the next section heading.
 
-Usage: python tools/verify_sections.py [CH.SEC ...]
+The heading parser expects macros shaped like ``\\ChapterMacro{ROMAN}{title}``
+and ``\\SectionMacro{N}{title}``. One re-typeset book used ``yoschapter`` /
+``yossection``; pass those names if that is the markup you have. This is not a
+parser for ordinary ``\\section{title}``.
+
+Tag extraction comes from a project-supplied module ``compare_eq_numbers``
+(not shipped here) with::
+
+    extract(pdf_path, xmin, page_indices) -> iterable of {'page', 'num'}
+
+``page`` is the 1-based PDF page.
+
+Usage:
+    python verify_sections.py --pdf ORIG.pdf --chapter-cmd CMD --section-cmd CMD \\
+        [--offset N] [--xmin X] [--aux main.aux] [--chapters 'chapters/chap*.tex'] \\
+        CH.SEC [CH.SEC ...]
 """
 import glob
+import os
 import re
 import sys
 
-import pymupdf
-
-import compare_eq_numbers as C
-
 FO = chr(92)
-FOLIO_OFFSET = 16
-DEFAULT_KEYS = ['III.8', 'VII.4', 'VIII.5', 'VIII.7', 'IX.7', 'XI.0',
-                'XI.10', 'XIII.2', 'XIII.7', 'XIV.0', 'XIV.4', 'XIV.7']
 
 
 def latex_cmd(name):
@@ -37,39 +45,85 @@ def plain(s):
     return re.sub(r'\s+', ' ', s).strip()
 
 
+AUX_PATH = 'main.aux'
+
+
 def aux_map():
     out = {}
-    for line in open('main.aux', encoding='utf-8'):
+    for line in open(AUX_PATH, encoding='utf-8'):
         m = re.match(r'\\newlabel\{(eq:[^}]*)\}\{\{([^}]*)\}\{(\d+)\}', line.strip())
         if m:
             out[m.group(1)] = (m.group(2), int(m.group(3)))
     return out
 
 
+CHAPTER_GLOB = 'chapters/chap*.tex'
+
+
 def find_file(ch):
-    for p in sorted(glob.glob('chapters/chap*.tex')):
+    for p in sorted(glob.glob(CHAPTER_GLOB)):
         if 'eq:' + ch + '.' in open(p, encoding='utf-8').read():
             return p
     return None
 
 
-def headings(path):
+def headings(path, section_cmd):
     """{section_int_or_0: title}, in source order."""
     txt = open(path, encoding='utf-8').read()
     out = {}
-    for m in re.finditer(latex_cmd('yossection') + r'(?:\[[^\]]*\])?\s*\{(\d+)\}\{(.*?)\}',
-                         txt, re.S):
+    pat = latex_cmd(section_cmd) + r'(?:\[[^\]]*\])?\s*\{(\d+)\}\{(.*?)\}'
+    for m in re.finditer(pat, txt, re.S):
         out[int(m.group(1))] = m.group(2)
     return out
 
 
 def main():
-    keys = sys.argv[1:] or DEFAULT_KEYS
+    args = sys.argv[1:]
+
+    def take(flag, n=1):
+        if flag not in args:
+            return None
+        i = args.index(flag)
+        vals = args[i + 1:i + 1 + n]
+        del args[i:i + 1 + n]
+        return vals[0] if n == 1 else vals
+
+    pdf = take('--pdf') or os.environ.get('MT_ORIG_PDF')
+    chapter_cmd = take('--chapter-cmd')
+    section_cmd = take('--section-cmd')
+    offset_s = take('--offset') or os.environ.get('MT_FOLIO_OFFSET')
+    xmin_s = take('--xmin') or os.environ.get('MT_TAG_XMIN')
+    aux = take('--aux') or 'main.aux'
+    chapters = take('--chapters') or 'chapters/chap*.tex'
+    keys = [a for a in args if not a.startswith('-')]
+    if not pdf or not chapter_cmd or not section_cmd or not keys:
+        print(__doc__)
+        return 2
+    try:
+        import pymupdf
+    except ImportError:
+        print('pymupdf is required (import pymupdf). It is not bundled.')
+        return 2
+    try:
+        import compare_eq_numbers as C
+    except ImportError:
+        print(
+            'compare_eq_numbers is not in this repository. Supply a module with '
+            'extract(pdf_path, xmin, page_indices) -> iterable of {page, num} '
+            'on PYTHONPATH. Do not expect this skill to ship that file.'
+        )
+        return 2
+    offset = None if offset_s is None else int(offset_s)
+    global AUX_PATH, CHAPTER_GLOB
+    AUX_PATH = aux
+    CHAPTER_GLOB = chapters
     A = aux_map()
-    od = pymupdf.open(C.ORIG)
+    od = pymupdf.open(pdf)
+    width = od[0].rect.width
+    xmin = float(xmin_s) if xmin_s is not None else 0.74 * width
     pages_txt = [norm(od[i].get_text()) for i in range(od.page_count)]
 
-    def first_hit(title, frm=20):
+    def first_hit(title, frm=0):
         t = norm(plain(title))
         if not t:
             return None
@@ -85,10 +139,11 @@ def main():
         if not path:
             print('%s   (no source file)' % key)
             continue
-        HS = headings(path)
-        chap = re.search(latex_cmd('yoschapter') + r'\s*\{' + ch + r'\}\{(.*?)\}', 
+        HS = headings(path, section_cmd)
+        chap = re.search(latex_cmd(chapter_cmd) + r'\s*\{' + ch + r'\}\{(.*?)\}',
                          open(path, encoding='utf-8').read())
-        cur_title = HS.get(int(sec)) if sec.isdigit() and int(sec) > 0 else chap.group(1)
+        cur_title = HS.get(int(sec)) if sec.isdigit() and int(sec) > 0 else (
+            chap.group(1) if chap else None)
         nxt = None
         if sec.isdigit():
             cands = sorted(k for k in HS if k > int(sec))
@@ -105,19 +160,30 @@ def main():
         if start is None:
             print('   !! section start not found in original')
             continue
-        print('   orig pages: idx %d..%d   (folio %d..%d)'
-              % (start, end - 1, start - FOLIO_OFFSET, end - 1 - FOLIO_OFFSET))
+        if offset is None:
+            print('   orig pages: idx %d..%d   (pass --offset to print folios)'
+                  % (start, end - 1))
+        else:
+            print('   orig pages: idx %d..%d   (folio %d..%d)'
+                  % (start, end - 1, start - offset, end - 1 - offset))
 
         src = open(path, encoding='utf-8').read()
         names = ['eq:' + key + '.' + n for n in
                  re.findall(re.escape('label{eq:' + key + '.') + r'([^}]*)\}', src)]
         ours = [(n.split('.')[-1], A.get(n, ('?', -1))[0]) for n in names]
 
-        rows = C.extract(C.ORIG, C.ORIG_XMIN, list(range(start, end)))
+        rows = list(C.extract(pdf, xmin, list(range(start, end))))
         bypage = {}
         for r in rows:
             bypage.setdefault(r['page'], []).append(r['num'])
-        ostr = ' | '.join('f%d:%s' % (p - 1 - FOLIO_OFFSET, ','.join(bypage[p]))
+
+        def folio_label(p):
+            # extract() reports 1-based PDF pages; index = p - 1
+            if offset is None:
+                return 'p%d' % p
+            return 'f%d' % (p - 1 - offset)
+
+        ostr = ' | '.join('%s:%s' % (folio_label(p), ','.join(bypage[p]))
                           for p in sorted(bypage))
         print('   OURS n=%-3d %s' % (len(ours), ' '.join('%s=%s' % o for o in ours)))
         print('   ORIG n=%-3d %s' % (len(rows), ostr))

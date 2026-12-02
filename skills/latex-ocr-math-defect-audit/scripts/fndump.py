@@ -1,8 +1,9 @@
 """Dump every footnote that contains math, with its source line.
 
 Usage:
-    python ocr/fndump.py            # only math-bearing footnotes
-    python ocr/fndump.py --all      # every footnote
+    python fndump.py [file.tex ...]          # only math-bearing footnotes
+    python fndump.py --all [file.tex ...]    # every footnote
+    Default file list is chapters/*.tex in the working directory.
 """
 import io
 import glob
@@ -44,8 +45,11 @@ def has_math(body):
 
 def main():
     show_all = '--all' in sys.argv
+    files = [a for a in sys.argv[1:] if not a.startswith('--')]
+    if not files:
+        files = sorted(glob.glob('chapters/*.tex'))
     total = maths = 0
-    for f in sorted(glob.glob('chapters/ch0*.tex')):
+    for f in files:
         for ln, body in find_footnotes(io.open(f, encoding='utf-8').read()):
             total += 1
             hm = has_math(body)
