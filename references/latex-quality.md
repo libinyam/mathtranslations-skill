@@ -112,8 +112,10 @@ the user requests it or the source asset cannot legally or technically be used.
 When the MathTranslations template is selected, follow its figure priority:
 re-render the figure region at 400 DPI from a clean vector source PDF with
 `pymupdf` and autocrop for clear figures, redraw simple figures with TikZ, and
-rebuild arrow-and-node diagrams with `tikz-cd`. `tools/figcrop.py` is not in
-this skill; use it only if the book project provides it. When recreating a
+rebuild arrow-and-node diagrams with `tikz-cd`. `tools/figcrop.py` is an
+optional book-project helper. Use it only if that project already has it.
+This repository does not include it and does not need it. Do not invent a
+substitute. When recreating a
 diagram, compare geometry, labels, orientation, and semantic relationships,
 not just visual style. Load `skills/latex-array-diagram-audit/SKILL.md` when
 checking an existing diagram against the original page.
@@ -166,9 +168,13 @@ delete the auxiliary files (`main.aux`, `main.toc`, `main.out`, `main.bbl`,
 template version can crash the first pass with an undefined control sequence
 such as `\InAppendixToctrue`.
 
-`tools/build.sh` is not in this skill. Use `bash tools/build.sh full` only
-when the book project supplies it and it runs this sequence. The same
-definition is in [workflow.md](workflow.md). Load
+`tools/build.sh` is an optional book-project driver. Use
+`bash tools/build.sh full` only when the project already has it and it runs
+this sequence. This repository does not include that script and does not
+need it. Do not invent a substitute. The same definition is in
+[workflow.md](workflow.md), including
+`skills/mathtranslation-build-verify/scripts/build_and_check.py` as the
+fallback when `tools/build.sh` is absent. Load
 `skills/mathtranslation-build-verify/SKILL.md` for the log traps.
 
 Inspect logs for:

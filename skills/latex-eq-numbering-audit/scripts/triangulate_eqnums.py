@@ -8,7 +8,8 @@
     python triangulate_eqnums.py [--data-dir DIR] [--strong]
 
 四个 JSON（``_orig_struct.json``、``_mineru_eqseq.json``、``_ours_eqseq.json``、
-``_textlayer_eqseq.json``）由项目自己产出，本仓库不提供生成器。
+``_textlayer_eqseq.json``）只在书籍项目里已经有时使用。本仓库不包含生成器，
+也不需要。不要另写一个替代品。
 ``--data-dir`` 默认当前目录，也可用 MT_DATA_DIR。
 """
 import json

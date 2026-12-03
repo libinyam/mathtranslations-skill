@@ -14,8 +14,10 @@ Engines are taken from PATH. If they are not on PATH, set TEXLIVE_BIN to the
 TeX Live bin directory (the script tries both ``xelatex`` and ``xelatex.exe``
 there). It never passes ``-output-directory``.
 
-This driver is optional. It does not replace a book project's own
-``tools/build.sh``, which is not part of this skill.
+This driver is the fallback when the book project has no ``tools/build.sh``.
+If that script is already there and it runs the sequence above, use it
+instead. This repository does not include ``tools/build.sh`` and does not
+need it. Do not invent a substitute.
 
 Verdict is printed and written to ``_build_report.txt``. Exit code 0 iff every
 counter below is zero. Judge the last xelatex log, which is what is parsed.

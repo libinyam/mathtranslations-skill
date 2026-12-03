@@ -9,7 +9,7 @@ description: >-
 
 # Bookmarks on existing PDFs
 
-The destination is the heading's distance from the top of the page, in points. This repository does not ship the batch scripts (`tlbmk.py`, `build_t1.py`, and the rest). Use them only when the book project provides them, and point every path at the folder you are processing.
+The destination is the heading's distance from the top of the page, in points. Follow the method below. A book project may already have a batch named `tlbmk.py`, `build_t1.py`, or a similar name. Use that batch only if the project already has it, and point every path at the folder you are processing. This repository does not include those files and does not need them. Do not invent a substitute.
 
 ## Rules
 

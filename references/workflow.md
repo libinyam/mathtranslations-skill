@@ -56,9 +56,10 @@ For a new project:
   environment;
 - keep source assets and generated build artifacts separate;
 - establish a repeatable complete build, defined in the next section. For
-  `mathtranslation.cls` that is XeLaTeX, not pdfLaTeX. `tools/build.sh` is not
-  part of this skill; use it only when the book project supplies it and it
-  runs that sequence;
+  `mathtranslation.cls` that is XeLaTeX, not pdfLaTeX. `tools/build.sh` is
+  optional: use it only when the book project already has it and it runs
+  that sequence. This repository does not include it and does not need it.
+  Do not invent a substitute;
 - create a minimal sample containing Chinese prose, formulas, theorem
   environments, references, citations, and one figure before scaling up.
 
@@ -140,11 +141,13 @@ Follow the template's figure priority: when the source PDF is a clean vector
 PDF, re-render the figure region at 400 DPI with `pymupdf` and autocrop it as
 the preferred asset (perfect clarity, no raster blur); redraw simple figures
 with ordinary TikZ; rebuild arrow-and-node diagrams with `tikz-cd` (never
-screenshots of them). `tools/figcrop.py` and `tools/rewire_figures.py` are not
-in this skill. If the book project provides them, use them to locate each
-`Fig. N.M` caption, crop to `images/fig/fig-X-Y.png`, and repoint
-`\includegraphics` (back up `chapters/` first). If they are absent, crop with
-`pymupdf` and repoint the graphics yourself. Translate captions and table text
+screenshots of them). `tools/figcrop.py` and `tools/rewire_figures.py` are
+optional book-project helpers. Use them only if that project already has
+them: locate each `Fig. N.M` caption, crop to `images/fig/fig-X-Y.png`, and
+repoint `\includegraphics` (back up `chapters/` first). This repository does
+not include those scripts and does not need them. Do not invent a substitute.
+If they are absent, crop with `pymupdf` and repoint the graphics yourself.
+Translate captions and table text
 without changing data. Preserve labels and references. If an asset is missing,
 use an explicit placeholder and report it rather than inventing a replacement.
 Load `skills/latex-array-diagram-audit/SKILL.md` when an existing diagram may
@@ -214,12 +217,14 @@ After a class or `main.tex` change, delete stale `*.aux`, `*.toc`, `*.out`,
 `*.bbl`, `*.bcf`, `*.run.xml` (and a stale `*.ind` when the index will be
 regenerated) before the first pass.
 
-`tools/build.sh` is not in this repository. If the book project has
-`bash tools/build.sh full`, read it and use it when it runs the sequence
-above. Otherwise run `xelatex`, `biber`, and `texindy` from `PATH`, or set
-`TEXLIVE_BIN` to the TeX Live `bin` directory.
-`skills/mathtranslation-build-verify/scripts/build_and_check.py` runs this
-sequence and summarizes the log. It does not replace a project build script,
+`tools/build.sh` is an optional book-project driver. If the project already
+has `bash tools/build.sh full` and it runs the sequence above, read it and
+use it. This repository does not include that script and does not need it.
+Do not invent a substitute. Otherwise run `xelatex`, `biber`, and `texindy`
+from `PATH`, or set `TEXLIVE_BIN` to the TeX Live `bin` directory.
+`skills/mathtranslation-build-verify/scripts/build_and_check.py` is the
+fallback when `tools/build.sh` is absent: it runs this sequence and
+summarizes the log. It does not replace a driver the project already has,
 and it does not ship `mathtranslation.cls`.
 
 The same sequence is what the root `SKILL.md` and
@@ -266,8 +271,10 @@ root `SKILL.md` is the map. In this workflow the usual order is:
    template onto the v3.x class.
 
 `math-pdf-bookmark` and `pdf-scanned-ocr-bookmark` apply to a folder of
-existing PDFs, not to compiling this translation. The pipeline scripts they
-name are not in this repository.
+existing PDFs, not to compiling this translation. A batch or pipeline
+filename those skills name is an optional book-project tool: use it only if
+that project already has it. This repository does not include those files
+and does not need them. Do not invent a substitute.
 
 ## 9. Deliver
 

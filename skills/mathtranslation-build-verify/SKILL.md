@@ -5,7 +5,7 @@ description: "Compile a LaTeX document and prove the PDF is right, not merely th
 
 # Build and verify
 
-This skill does not ship `mathtranslation.cls` or `tools/build.sh`. Use the book project's driver when it runs the sequence below. Otherwise:
+`mathtranslation.cls` and `tools/build.sh` belong to the book project when that project already has them. This repository does not include either file and does not need them. Do not invent a class or a build script. If the project already has a driver and it runs the sequence below, use that driver. Otherwise:
 
 ```bash
 python <this-skill>/scripts/build_and_check.py <project_dir>

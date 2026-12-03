@@ -1,7 +1,7 @@
 """Audit the math inside every footnote for structural defects.
 
 Usage:
-    python ocr/fnaudit.py [--verbose]
+    python fnaudit.py [--verbose]
 
 Flags reported per footnote:
     ODD$      odd number of $ (unbalanced inline math)

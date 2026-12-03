@@ -35,6 +35,6 @@ python <this-skill>/scripts/scan_layout_oddities.py [chapters_dir]
 
 4. `\text` 里的 ` - ` 先对照原书是连字符还是破折号，再跑 `scripts/fix_hyphen_spacing.py`。它会备份并保留文件原有的换行。
 
-5. 完整 XeLaTeX 构建（根技能的序列）。最后一次日志里 `^!` 和 `file.tex:line:` 都是 0。改动前后 `main.aux` 的 `\newlabel` 条数与编号不变。页码若因此移动，而书籍项目自己有索引重定基脚本，再跑那个脚本。本仓库没有 `rebase_index.py`。
+5. 完整 XeLaTeX 构建（根技能的序列）。最后一次日志里 `^!` 和 `file.tex:line:` 都是 0。改动前后 `main.aux` 的 `\newlabel` 条数与编号不变。页码若因此移动，且书籍项目里已经有索引重定基脚本（有的项目叫 `rebase_index.py`），再跑那个脚本。本仓库不包含它，也不需要它。不要另写一个替代品。
 
 不确定的记号（一种花体是否该全改）先拿出证据，问用户。看完整行，不要用截断后的 `\nota` 判断有没有 `\notag`。

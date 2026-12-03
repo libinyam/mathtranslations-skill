@@ -4,8 +4,10 @@ Use three distinct passes. Combining them encourages the reviewer to notice
 fluent Chinese while missing a mathematical or structural defect.
 
 Load the specialized skill named on an item before closing that item. The
-map is in the root `SKILL.md`. A script named there but missing from that
-skill's `scripts/` directory belongs to the book project.
+map is in the root `SKILL.md`. A name that appears in a skill but is missing
+from that skill's `scripts/` directory is an optional tool in the book
+project: use it only if that project already has it. This repository does
+not need it. Do not invent a substitute.
 
 ## Pass 1: Chinese And Terminology
 
@@ -64,10 +66,13 @@ skill's `scripts/` directory belongs to the book project.
   `mathtranslation.cls` (ctexbook v3.x) that is XeLaTeX, not pdfLaTeX:
   `xelatex → xelatex → biber → xelatex → xelatex`. If a `.idx` exists,
   `texindy` (with `LC_ALL=C`) runs immediately before the final `xelatex`.
-  Judge the last log. `tools/build.sh` is not in this skill; use
-  `bash tools/build.sh full` only when the book project supplies it and it
-  runs this sequence. Otherwise use `PATH` or `TEXLIVE_BIN`, or
-  `skills/mathtranslation-build-verify/scripts/build_and_check.py`.
+  Judge the last log. `tools/build.sh` is an optional book-project driver.
+  Use `bash tools/build.sh full` only when the project already has it and it
+  runs this sequence. This repository does not include that script and does
+  not need it. Do not invent a substitute. Otherwise use `PATH` or
+  `TEXLIVE_BIN`, or
+  `skills/mathtranslation-build-verify/scripts/build_and_check.py` when
+  `tools/build.sh` is absent.
   Auxiliary files were cleared after any template or `main.tex` change.
   Load `skills/mathtranslation-build-verify` for the log traps (both the
   `^!` and the `file.tex:line:` patterns, and which `.ind` the log inputs).
@@ -95,7 +100,10 @@ skill's `scripts/` directory belongs to the book project.
   `\addcontentsline` may have borrowed an anchor. `\phantomsection` comes
   after the starred heading, not before it.
   `math-pdf-bookmark` and `pdf-scanned-ocr-bookmark` are for a folder of
-  existing PDFs, and their pipeline scripts are not in this repository.
+  existing PDFs. Any batch or pipeline filename those skills mention is an
+  optional book-project tool: use it only if that project already has it.
+  This repository does not include those files and does not need them. Do
+  not invent a substitute.
 - [ ] `biblatex` is loaded only by the class — `main.tex` does not contain a
   manual `\usepackage{biblatex}` (would cause an option clash).
 - [ ] MathTranslations long-proof links and environments are paired.
