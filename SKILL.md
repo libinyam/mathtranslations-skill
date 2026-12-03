@@ -85,7 +85,7 @@ the source, and maintained as a real LaTeX project.
 - Handle ordinary figures by priority: when the source PDF is a clean vector
   PDF, re-render the figure region at 400 DPI with `pymupdf` and autocrop it as
   the preferred asset (perfect clarity, no raster blur); redraw simple figures
-  with ordinary TikZ; keep `tikzcd` for arrow-and-node diagrams. For crooched
+  with ordinary TikZ; keep `tikzcd` for arrow-and-node diagrams. For crooked
   crops feed a hand-verified `bbox` through an override table. Record any
   exception.
 - Typeset display formulas uniformly in `align`, `aligned`, or `align*`
