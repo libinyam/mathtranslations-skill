@@ -10,12 +10,14 @@ and ``\\SectionMacro{N}{title}``. One re-typeset book used ``yoschapter`` /
 ``yossection``; pass those names if that is the markup you have. This is not a
 parser for ordinary ``\\section{title}``.
 
-Tag extraction comes from a project-supplied module ``compare_eq_numbers``
-(not shipped here) with::
+Tag extraction is optional. It uses a book-project module
+``compare_eq_numbers`` only when that project already provides::
 
     extract(pdf_path, xmin, page_indices) -> iterable of {'page', 'num'}
 
-``page`` is the 1-based PDF page.
+``page`` is the 1-based PDF page. This repository does not include that
+module and does not need it. Do not invent a substitute. Without the module
+this script exits and says so.
 
 Usage:
     python verify_sections.py --pdf ORIG.pdf --chapter-cmd CMD --section-cmd CMD \\
@@ -108,9 +110,10 @@ def main():
         import compare_eq_numbers as C
     except ImportError:
         print(
-            'compare_eq_numbers is not in this repository. Supply a module with '
-            'extract(pdf_path, xmin, page_indices) -> iterable of {page, num} '
-            'on PYTHONPATH. Do not expect this skill to ship that file.'
+            'compare_eq_numbers is an optional module from the book project, '
+            'not part of this repository. Use it only when the project already '
+            'provides extract(pdf_path, xmin, page_indices). This repository '
+            'does not need that module. Do not invent a substitute.'
         )
         return 2
     offset = None if offset_s is None else int(offset_s)

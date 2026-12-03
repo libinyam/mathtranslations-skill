@@ -39,7 +39,7 @@ git clone https://github.com/libinyam/mathtranslations-skill.git
 4. **核对。** 完整构建是 XeLaTeX，不是 pdfLaTeX：`xelatex → xelatex → biber → xelatex → xelatex`。有 `.idx` 时，在最后一次 `xelatex` 前加 `texindy`（`LC_ALL=C`）。判定看最后一次日志。再从 PDF 文本抽查实际印出的编号。
 5. **审阅。** 中文与术语、数学与结构、编译与版面分开做。某一类缺陷改由下表对应的专项技能处理。完成前阅读 `references/review-checklist.md`。
 
-书籍项目若自带 `tools/build.sh`，且它执行的是上述序列，就用它。本仓库不附带这个脚本，也不附带 `mathtranslation.cls`。
+`tools/build.sh` 是书籍项目里的可选驱动。项目里已经有它，且它执行的是上述序列，才用它。本仓库不包含这个脚本，也不需要它，不要另写一个替代品。没有它时，从 `PATH` 或 `TEXLIVE_BIN` 调用引擎，或用本仓库的 `skills/mathtranslation-build-verify/scripts/build_and_check.py`。`mathtranslation.cls` 由书籍项目提供，不在本仓库内；没有就向用户要，不要自造。
 
 ## 模板
 
@@ -68,7 +68,7 @@ git clone https://github.com/libinyam/mathtranslations-skill.git
 | `math-pdf-bookmark` | 给已有数学 PDF 加跳到标题位置的书签 |
 | `pdf-scanned-ocr-bookmark` | 纯扫描 PDF 需要文本层和目录书签 |
 
-技能 `scripts/` 里的程序随仓库提供。文档提到但不在该目录中的工具属于书籍项目，不要另写一个替代品。
+技能 `scripts/` 与根目录 `scripts/audit_latex.py` 随仓库提供，文档里的路径就是这些文件。另外点到、但不在这些目录中的文件名，是书籍项目里的可选项：项目里已经有，才用。本仓库不包含它们，也不需要它们。不要另写替代品。
 
 ## 审计
 

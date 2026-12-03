@@ -12,7 +12,7 @@ agent_created: true
 
 If `page.get_text()` already returns text, do not OCR. Parse the text layer and follow `math-pdf-bookmark`.
 
-This repository does not ship `ocr_batch.py`, `winocr.ps1`, or the other pipeline names. Use a command-line engine the project has (RapidOCR is the one this method was written against). Foxit's OCR plugin and Acrobat's OCR have no scriptable batch.
+A book project may already have an OCR pipeline named `ocr_batch.py`, `winocr.ps1`, or a similar name. Use it only if that project already has it. This repository does not include those files and does not need them. Do not invent a substitute. Otherwise use a command-line engine already installed (RapidOCR is the one this method was written against). Foxit's OCR plugin and Acrobat's OCR have no scriptable batch.
 
 ## OCR
 
@@ -22,7 +22,7 @@ RapidOCR's defaults use every core. Set `intra_op_num_threads` explicitly (2 is 
 
 Match render DPI to the scan. `native_dpi = image_width / (page_width_pt / 72)`. Use 150 when `page_width/72*150 ≥ 1000`; otherwise clamp the native DPI to 200–300. A fixed 150 on a small page silently downsamples the scan.
 
-Windows OCR (`Windows.Media.Ocr`, language `zh-Hans-CN`) is an external fallback when a native ONNX runtime cannot load. It is not in this repository. If a project script emits it, the useful record is one line per recognised line: `y`, `x0`, `x1`, `h`, `text`, in the PNG's pixels, with each line's words materialised before their rectangles are read.
+Windows OCR (`Windows.Media.Ocr`, language `zh-Hans-CN`) is an external fallback when a native ONNX runtime cannot load. It is not part of this repository, and this repository does not need it. If the book project already has a script that emits it, the useful record is one line per recognised line: `y`, `x0`, `x1`, `h`, `text`, in the PNG's pixels, with each line's words materialised before their rectangles are read. Do not invent that script.
 
 ## Bookmarks
 

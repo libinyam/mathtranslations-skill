@@ -6,7 +6,7 @@ agent_created: true
 
 # Move onto mathtranslation.cls v3.x
 
-The old template wraps ctexart and paints chapters with `\section`. `mathtranslation.cls` v3.x wraps ctexbook. A class-line swap compiles and then renumbers. The class is not in this repository. The bundled ctexart file is `assets/mathtranslations-translation-template.tex`; it is the old template, not a substitute for the class.
+The old template wraps ctexart and paints chapters with `\section`. `mathtranslation.cls` v3.x wraps ctexbook. A class-line swap compiles and then renumbers. The class is not in this repository. If it was not supplied, ask for the book project's file. Do not invent a class. The bundled ctexart file is `assets/mathtranslations-translation-template.tex`; it is the old template, not a substitute for the class.
 
 Fingerprints of the old style: `\ChapterSectionLabel`, `\sectionbreak`, `mybibliography`, no `\chapter`, `ctexart`. Compare class files with newlines normalized (`\r\n` → `\n`); a raw hash mismatch of one byte per line is line endings.
 

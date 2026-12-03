@@ -15,7 +15,7 @@ So we can check, with zero PDF guessing:
      starts at 1  (the original numbers equations 1,2,3,... per section, with
      primed repeats such as 9, 9', 10 allowed)
 
-Usage: python tools/audit_eq_numbering.py [--aux main.aux]
+Usage: python audit_eq_numbering.py [--aux main.aux]
 """
 import argparse
 import collections

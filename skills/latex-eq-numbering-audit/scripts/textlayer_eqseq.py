@@ -16,8 +16,9 @@
     python textlayer_eqseq.py --pdf ORIG.pdf VIII.5
     python textlayer_eqseq.py --pdf ORIG.pdf --json
 
-``--data-dir``（默认当前目录，或 MT_DATA_DIR）里要有项目自己产出的
-``_orig_struct.json`` 与 ``_ours_eqseq.json``。本仓库不提供生成器。
+``--data-dir``（默认当前目录，或 MT_DATA_DIR）只在书籍项目里已经有
+``_orig_struct.json`` 与 ``_ours_eqseq.json`` 时使用。本仓库不包含这两个
+文件的生成器，也不需要。不要另写一个替代品。
 ``--offset`` 是测得的 ``folio = index - offset``，不设则只打印 index。
 ``--xmin`` 不设时用该页宽度的 0.74。不要沿用别的书的页偏移或右缘坐标。
 """

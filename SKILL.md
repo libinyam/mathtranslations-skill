@@ -50,13 +50,15 @@ the source, and maintained as a real LaTeX project.
   ctexart template is the bundled file in the next item; it is not this class.
 - This repository includes the authorized ctexart template
   `assets/mathtranslations-translation-template.tex` and `assets/logo.pdf`.
-  It does not include `mathtranslation.cls`, `tools/build.sh`,
-  `tools/figcrop.py`, or `tools/rewire_figures.py`; those live in the book
-  project. If the user wants the ctexbook class and did not supply it, ask
-  for that file. Do not invent a class, and do not substitute the bundled
-  ctexart template for it. For the single-file ctexart variant, copy the
-  bundled template and logo into the project. Keep the bundled masters
-  unchanged; edit the copies.
+  It does not include `mathtranslation.cls`. If the user wants the ctexbook
+  class and did not supply it, ask for that file. Do not invent a class, and
+  do not substitute the bundled ctexart template for it. A book project may
+  already have optional helpers such as `tools/build.sh`, `tools/figcrop.py`,
+  or `tools/rewire_figures.py`. Use a helper only when that project already
+  has it. This repository does not need those files. Do not invent a
+  substitute. For the single-file ctexart variant, copy the bundled template
+  and logo into the project. Keep the bundled masters unchanged; edit the
+  copies.
 - If the user supplies a newer template, prefer that version after comparing
   its contract with the bundled baseline and recording any meaningful changes.
 - Build a small project glossary before translating substantial text. Reuse
@@ -138,14 +140,17 @@ Verification is part of the translation, not an optional final polish.
    complete build. After a class or `main.tex` change, delete stale `*.aux`,
    `*.toc`, `*.out`, `*.bbl`, `*.bcf`, `*.run.xml` (and a stale `*.ind` when
    the index will be regenerated) before the first pass. `tools/build.sh` is
-   not in this repository. If the book project has `bash tools/build.sh full`,
-   read it and use it when it runs this sequence. Otherwise run `xelatex`,
-   `biber`, and `texindy` from `PATH`, or set `TEXLIVE_BIN` to the TeX Live
-   `bin` directory. Load
+   an optional book-project driver. If the project already has
+   `bash tools/build.sh full` and that command runs this sequence, read it
+   and use it. This repository does not include that script and does not
+   need it. Do not invent a substitute. Otherwise run `xelatex`, `biber`,
+   and `texindy` from `PATH`, or set `TEXLIVE_BIN` to the TeX Live `bin`
+   directory. Load
    [skills/mathtranslation-build-verify/SKILL.md](skills/mathtranslation-build-verify/SKILL.md)
    when a change must be proved correct rather than merely error-free. Its
-   `scripts/build_and_check.py` runs this sequence; it does not replace a
-   project build script.
+   `scripts/build_and_check.py` is the fallback when `tools/build.sh` is
+   absent; it runs this sequence and does not replace a driver the project
+   already has.
 2. Compare the generated PDF with the source PDF section by section. Measure
    the printed-folio → PDF-page offset on this book (see
    [references/workflow.md](references/workflow.md)); do not reuse another
@@ -188,7 +193,7 @@ complete-build rules.
 | A folder of existing math PDFs needs y-precise bookmarks | `skills/math-pdf-bookmark/SKILL.md` |
 | A scan has no text layer and needs OCR plus bookmarks | `skills/pdf-scanned-ocr-bookmark/SKILL.md` |
 
-Run a bundled script from that skill's `scripts/` directory, with the project path, PDF, or environment variable the skill names. A script named in a skill but absent from that directory belongs to the book project; do not invent a substitute.
+Run a bundled script from that skill's `scripts/` directory, with the project path, PDF, or environment variable the skill names. Those paths are the files this repository ships. A filename mentioned in a skill but absent from that directory is an optional tool in a book project: use it only if that project already has it. This repository does not need it. Do not invent a substitute.
 
 ## Report The Result
 

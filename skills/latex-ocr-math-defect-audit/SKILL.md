@@ -26,7 +26,7 @@ The page image is the authority. The OCR dump and `pdftotext` already contain th
 
 Also: `$word$` of two or more letters (`$norm$` → `\textit{norm}`; `$f$` is normal). `Theorem` / `Corollary` / `Lemma` / `Inequality` / `Eq.` plus a literal number becomes `\ref` only when that label exists. `Section 3` stays literal.
 
-A second pass, not a separate shipped scanner, is worth doing by hand or with a short project script:
+A second pass is worth doing by hand. A book project may already have a scanner for these patterns (some call it `scan_ocr4.py`). Use that scanner only if the project already has it. This repository does not include it and does not need it. Do not invent a substitute.
 
 | Tag | Pattern |
 | --- | --- |
@@ -37,8 +37,6 @@ A second pass, not a separate shipped scanner, is worth doing by hand or with a 
 | `WORDSPLIT` | `$of f$`, or `Iff ` |
 | `TEXTGLUE` | `\text{for}k` |
 | `STARPOS` | `weak*` and `sgn*` may differ in the same book. Read the page; do not generalise |
-
-`scan_ocr4.py` is not in this repository.
 
 Footnotes: `scripts/fnaudit.py` (dollar parity, `\left`/`\right`, braces, a display in a note, a word in math, a hard-coded number). `scripts/fndump.py` and `scripts/fnshow.py` print a note with its source line.
 

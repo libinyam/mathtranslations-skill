@@ -49,11 +49,11 @@ python <this-skill>/scripts/textlayer_eqseq.py --pdf ORIG.pdf [--data-dir DIR]
 python <this-skill>/scripts/triangulate_eqnums.py --data-dir DIR [--strong]
 ```
 
-`textlayer_eqseq.py` keeps bracketed tags whose closing mark may be `)`, `]`, or `}`, rejects a tag with a gap under 8 pt, and splits sections at the first arabic `(1)` on a section's start page. It needs the project's `_orig_struct.json` and `_ours_eqseq.json`. It writes `_textlayer_eqseq.json`. The vote reads those plus `_mineru_eqseq.json`. This skill does not generate B, C, or the "ours" JSON.
+`textlayer_eqseq.py` keeps bracketed tags whose closing mark may be `)`, `]`, or `}`, rejects a tag with a gap under 8 pt, and splits sections at the first arabic `(1)` on a section's start page. If the book project already has `_orig_struct.json` and `_ours_eqseq.json`, pass them with `--data-dir`. The script writes `_textlayer_eqseq.json`. The vote reads those plus `_mineru_eqseq.json` when they are already there. This repository does not include generators for B, C, or the "ours" JSON and does not need them. Do not invent a substitute.
 
 Folio offset is `index − folio`, measured on two body pages (`--offset`). Roman front matter does not follow it.
 
-`verify_sections.py` compares one `CH.SEC` at a time. It needs a project module `compare_eq_numbers` with `extract(pdf, xmin, page_indices) -> {page, num}` (`page` 1-based), plus `--chapter-cmd` and `--section-cmd` for macros shaped like `\ChapterMacro{ROMAN}{title}`. It is not an ordinary `\section` parser.
+`verify_sections.py` compares one `CH.SEC` at a time. Pass `--chapter-cmd` and `--section-cmd` for macros shaped like `\ChapterMacro{ROMAN}{title}`. It is not an ordinary `\section` parser. Tag extraction uses a book-project module `compare_eq_numbers` (`extract(pdf, xmin, page_indices) -> {page, num}`, `page` 1-based) only when that project already provides it. This repository does not include that module and does not need it. Do not invent a substitute. Without the module the script stops; use the shipped scripts above for the vote.
 
 ## Fixes
 
@@ -67,4 +67,4 @@ Folio offset is `index − folio`, measured on two body pages (`--offset`). Roma
 
 ## Close
 
-Complete XeLaTeX build. Last log: 0 errors, no undefined references. Re-check the aux and the vote until `CONFLICT` is empty. Equation numbers are supposed to change `\eqref`; pagination moves, so rerun the project's index rebaser if it has one. This skill does not include that rebaser. Keep each file's existing newline.
+Complete XeLaTeX build. Last log: 0 errors, no undefined references. Re-check the aux and the vote until `CONFLICT` is empty. Equation numbers are supposed to change `\eqref`; pagination moves. If the book project already has an index rebaser, rerun it. This repository does not include that rebaser and does not need one. Do not invent a substitute. Keep each file's existing newline.
