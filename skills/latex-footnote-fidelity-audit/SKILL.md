@@ -1,54 +1,53 @@
 ---
 name: latex-footnote-fidelity-audit
 description: >
-  Prove that every footnote recorded by OCR reached the typeset PDF, then restore
-  the ones that did not. Use when a scanned book is re-typeset from per-block OCR
-  and a note can vanish because the scanner wrote the mark as $^3$, {~}^2, .^4,
-  ^{\mathrm{5}}, {}^{2}, \ldots^{7}, or a Unicode superscript. The math inside a
-  note that is present is a different skill.
+  证明 OCR 记录的每条脚注都进入了排版后的 PDF，然后补回没有进入的那些。
+  当扫描书按分块 OCR 重新排版时使用：扫描器可能把标记写成 $^3$, {~}^2, .^4,
+  ^{\mathrm{5}}, {}^{2}, \ldots^{7}, 或 Unicode 上标，
+  于是某条注就消失了。已存在的注内公式属于另一个技能。
 agent_created: true
 ---
 
-# Footnote presence
+# 脚注是否到位
 
-This skill checks that each OCR note is in the PDF. The math inside a note that is already there is `latex-ocr-math-defect-audit`.
+本技能检查每条 OCR 脚注是否在 PDF 中。已存在的注内公式属于 `latex-ocr-math-defect-audit`。
 
-A dropped note also drops any `\index` inside it, and the following sentence is often parsed as math.
+脚注一丢，其中的 `\index` 也跟着丢，后一句还常被当成公式解析。
 
-## Marks
+## 标记
 
-Accept a superscript as a footnote mark only when a note with that number exists. Forms that have all occurred:
+只有存在同号脚注时，才把上标当作脚注标记。已出现过的形式：
 
-| Form | Why it is a mark |
+| 形式 | 为什么它是标记 |
 | --- | --- |
-| `$^3$`, `{~}^{2}` | The usual ones |
-| `.^4`, `,^1` | A caret after sentence punctuation |
-| `^{\mathrm{5}}` | At the end of a display |
-| `{}^{2}` | An empty base is not an exponent |
-| `\ldots^{7}` | Not an exponent on the dots; keep `\ldots` |
-| Unicode `¹²³` | In a math book these are usually marks |
+| `$^3$`、`{~}^{2}` | 常见形式 |
+| `.^4`、`,^1` | 句末标点之后的插入符 |
+| `^{\mathrm{5}}` | 行间公式末尾 |
+| `{}^{2}` | 空底数不是指数 |
+| `\ldots^{7}` | 不是加在省略号上的指数；保留 `\ldots` |
+| Unicode `¹²³` | 数学书里通常是标记 |
 
-Two shapes still need a hand entry read off the page: a mark hidden in a symbol, and a broken command such as `^{	ext S}`. The page image decides. `pdftotext -layout` is only a guide.
+还有两种形状必须从页面上人工抄录：藏在符号里的标记，以及像 `^{\text S}` 这样残缺的命令。以页面图像为准。`pdftotext -layout` 只是参考。
 
-## Three ways a note disappears
+## 脚注消失的三种方式
 
-1. **Mark not recognised.** The note was collected and never emitted. Diff collected numbers against numbers the emitter actually expanded.
-2. **Band not collected.** A y-threshold such as `y0 > 950` misses a tall note that starts higher. Widening it blindly can swallow body text that resumes below the band. Use a per-page override for how many following blocks belong to the note.
-3. **Split wrong.** A note may be prose, then a display, then more prose. Stop at the next note head. The head is not part of the tail count.
+1. **标记未识别。** 脚注已收集但从未输出。把收集到的编号与输出器实际展开的编号做差。
+2. **条带未收集。** 像 `y0 > 950` 这样的 y 阈值会漏掉起始位置更高的长脚注。盲目放宽会吞掉条带下方恢复的正文。用逐页覆盖参数指定后续有多少个块属于该脚注。
+3. **切分错误。** 一条脚注可能是散文，然后是行间公式，再是散文。遇到下一个注头就停。注头不计入尾部的块数。
 
-Key notes by `(page, number)`. A bare `{number: text}` dict overwrites a repeated number. A display inside the note must be repaired on its own; running a `$` scan across the whole note eats a dollar.
+以 `(page, number)` 为键标记脚注。裸 `{number: text}` dict 会覆盖重复的编号。脚注内部的行间公式必须单独修复；跨整条脚注扫描 `$` 会把美元符吃掉。
 
-## Check
+## 检查
 
 ```bash
 python <this-skill>/scripts/footnote_survey.py <src-dir> <n>
 python <this-skill>/scripts/check_footnote_text.py <project-root> <n>...
 ```
 
-Default layout is `src/chN.blocks.md` and `chapters/chNN.tex`. Override with `MT_OCR_BLOCKS` and `MT_CHAPTER_TEX` (`{n}` in the pattern). With no chapter numbers the survey discovers `chN.blocks.md`.
+默认布局是 `src/chN.blocks.md` 和 `chapters/chNN.tex`。用 `MT_OCR_BLOCKS` 和 `MT_CHAPTER_TEX`（模式中的 `{n}`）覆盖。没有章号时，survey 会自行发现 `chN.blocks.md`。
 
-`\footnote{` in the `.tex` should match the distinct OCR notes. The `.tex` count may be higher when OCR misread a number; check the page before deleting a note. Match a 3-word alphabetic window, not a string that includes math the OCR left as plain text.
+`.tex` 里的 `\footnote{` 应当与去重后的 OCR 脚注数量一致。OCR 读错编号时 `.tex` 的计数可能偏多；删脚注前先核对页面。匹配一个 3 词字母窗口，不要用包含 OCR 留作纯文本的公式的整串。
 
-Hand-written chapters are not converter output. Count `\footnote` there directly.
+手写章节不是转换器的输出。直接在其中数 `\footnote`。
 
-After a restore, rebuild, rerun this check, and expect the index-mark count to rise if the note contained `\index`. Render the page: the audit proves presence, the render proves where the mark sits.
+补回之后重新构建，重跑本检查；若该注含 `\index`，索引标记数应上升。渲染该页：审计证明它在位，渲染证明标记落在哪里。

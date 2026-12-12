@@ -1,207 +1,98 @@
 ---
 name: mathtranslations
-description: Translate mathematical books, papers, notes, and existing LaTeX projects into rigorous Chinese LaTeX, or review and repair an existing mathematical translation, including projects using the MathTranslations template. Use when source fidelity, mathematical correctness, terminology consistency, cross-references, citations, compilation, and PDF-level proofreading all matter. Do not use for ordinary non-mathematical translation.
+description: 把数学书籍、论文、讲义和已有 LaTeX 项目译成严谨的中文 LaTeX，或复核、修复已有的数学译稿，含使用 MathTranslations 模板的项目。当原文忠实度、数学正确性、术语一致性、交叉引用、参考文献、编译和 PDF 级校对都重要时使用。普通的非数学翻译不要用。
 ---
 
 # MathTranslations
 
-Produce a Chinese mathematical translation that can be compiled, checked against
-the source, and maintained as a real LaTeX project.
+产出可编译、可与原文逐条对照、可作为真实 LaTeX 项目维护的中文数学译稿。
 
-## Establish The Source Of Truth
+## 确定权威来源
 
-1. Inventory the supplied PDF, TeX sources, bibliography, figures, fonts,
-   templates, and any existing translated files before editing.
-2. Treat the published source PDF as the authority for visible mathematical
-   content and structure. Use source TeX to recover markup and reduce
-   transcription errors, but do not follow it when it conflicts with the
-   published PDF.
-3. If the source PDF is unavailable, state that limitation and use the best
-   available source without pretending that page-level comparison was done.
-4. Never silently repair a suspected error in the source. Preserve it by
-   default and clearly record the issue; apply a correction only when the user
-   requests it or reliable evidence resolves it.
-5. Separate content authority from presentation authority. The source PDF
-   governs mathematical content. Typesetting follows the template in use: a
-   supplied `mathtranslation.cls` (ctexbook v3.x; not in this repository), or
-   the bundled single-file template
-   `assets/mathtranslations-translation-template.tex` (ctexart).
+1. 动手编辑前，先清点给定的 PDF、TeX 源文件、参考文献、插图、字体、模板以及已有的译文文件。
+2. 以出版 PDF 作为可见数学内容和结构的权威来源。用源 TeX 恢复标记、减少转写错误；与出版 PDF 冲突时以 PDF 为准。
+3. 拿不到源 PDF 时，说明这一限制，改用可得的最佳来源，不要假装做过逐页比对。
+4. 不要默默改掉疑似原文错误。默认原样保留并清楚记录；只有用户要求，或可靠证据能判定时才改正。
+5. 把内容权威与呈现权威分开：数学内容由源 PDF 决定，排版跟随所用模板——用户提供的 `mathtranslation.cls`（ctexbook v3.x，不在本仓库内），或仓库附带的单文件模板 `assets/mathtranslations-translation-template.tex`（ctexart）。
 
-## Prepare The Project
+## 准备项目
 
-- Preserve an existing project's document class, packages, file layout, labels,
-  citation keys, macros, and build system unless a change is necessary or the
-  user explicitly chooses the MathTranslations template.
-- For a new project, consult the current MathTranslations guide before choosing
-  a template or terminology source. Prefer the latest stable resources linked
-  from <https://mathtranslations.org/guide/> over bundled stale copies.
-- When a `mathtranslations-translation-template.zip` or
-  `mathtranslations-translation-template.tex` is supplied, inspect that exact
-  version instead of relying on memory. Archives under the older name
-  `MathTranslations-Template.zip` are earlier releases of the same template.
-  Read [references/mathtranslations-template.md](references/mathtranslations-template.md)
-  before adapting it.
-- The current MathTranslations template for books is the `mathtranslation.cls`
-  class (ctexbook v3.x, not a ctexart wrapper). If the user supplies or prefers
-  it, use its public interface (`\makecover`, `\frontmatter`, `\makecontents`,
-  `\makebibliography`, `\printterminology`) and the complete build below.
-  biblatex is loaded by the class from `BibStyle`/`BibFile` options, so only
-  call `\addbibresource` — never `\usepackage{biblatex}`. The single-file
-  ctexart template is the bundled file in the next item; it is not this class.
-- This repository includes the authorized ctexart template
-  `assets/mathtranslations-translation-template.tex` and `assets/logo.pdf`.
-  It does not include `mathtranslation.cls`. If the user wants the ctexbook
-  class and did not supply it, ask for that file. Do not invent a class, and
-  do not substitute the bundled ctexart template for it. A book project may
-  already have optional helpers such as `tools/build.sh`, `tools/figcrop.py`,
-  or `tools/rewire_figures.py`. Use a helper only when that project already
-  has it. This repository does not need those files. Do not invent a
-  substitute. For the single-file ctexart variant, copy the bundled template
-  and logo into the project. Keep the bundled masters unchanged; edit the
-  copies.
-- If the user supplies a newer template, prefer that version after comparing
-  its contract with the bundled baseline and recording any meaningful changes.
-- Build a small project glossary before translating substantial text. Reuse
-  established Chinese mathematical terms; keep named objects and symbols
-  stable across chapters.
-- Read [references/workflow.md](references/workflow.md) when starting a new
-  translation, importing a long source, or deciding how to stage the work.
+- 保留已有项目的文档类、宏包、文件结构、标签、引用键、宏和构建系统，除非确有必要改动，或用户明确选择 MathTranslations 模板。
+- 新建项目时，先查当前的 MathTranslations 指南，再决定模板和术语来源。优先使用 <https://mathtranslations.org/guide/> 链接到的最新稳定资源，不要用仓库里过期的副本。
+- 给定 `mathtranslations-translation-template.zip` 或 `mathtranslations-translation-template.tex` 时，检查那个确切版本，不要凭记忆。旧名 `MathTranslations-Template.zip` 的压缩包是同一模板的早期版本。改造前先读 [references/mathtranslations-template.md](references/mathtranslations-template.md)。
+- 当前书籍项目用的 MathTranslations 模板是 `mathtranslation.cls` 类（ctexbook v3.x，不是 ctexart 的包装）。用户提供或指定它时，用它的公开接口（`\makecover`、`\frontmatter`、`\makecontents`、`\makebibliography`、`\printterminology`）和下文的完整构建。biblatex 由该类按 `BibStyle`/`BibFile` 选项加载，因此只写 `\addbibresource`，绝不写 `\usepackage{biblatex}`。单文件 ctexart 模板是下一条里的仓库附带文件，不是这个类。
+- 本仓库包含经授权的 ctexart 模板 `assets/mathtranslations-translation-template.tex` 和 `assets/logo.pdf`，不包含 `mathtranslation.cls`。用户想要 ctexbook 类又没提供时，向他要这个文件。不要自造类，也不要拿仓库附带的 ctexart 模板顶替。书籍项目可能已有可选辅助脚本，如 `tools/build.sh`、`tools/figcrop.py`、`tools/rewire_figures.py`；只有项目里本来就有才用。本仓库不需要这些文件，也不要另写替代品。单文件 ctexart 变体：把附带模板和 logo 复制进项目，仓库里的原件保持不动，改副本。
+- 用户提供了更新的模板时，先把它的约定与仓库基线比对、记录有意义的改动，再优先使用该版本。
+- 翻译较长正文前，先建一份小型项目术语表。沿用已有的中文数学术语；命名的对象和符号在各章之间保持一致。
+- 开始新译、导入长篇原文，或决定工作如何分阶段时，读 [references/workflow.md](references/workflow.md)。
 
-## Translate
+## 翻译
 
-- Translate mathematical meaning rather than sentence shape. Use natural,
-  concise Chinese while preserving definitions, hypotheses, quantifiers,
-  logical dependencies, notation, equation content, theorem status, and the
-  force of words such as "if", "only if", "unique", and "respectively".
-- Keep math in LaTeX. Reuse the source's macros and environments when they are
-  sound. Do not convert formulas into prose, screenshots, or Unicode lookalikes.
-- Preserve theorem-like environments, equation structure, bibliography links,
-  footnotes, figures, tables, and section hierarchy.
-- Recreate commutative diagrams, morphism diagrams, category diagrams,
-  pullback or pushout squares, and other arrow-and-node mathematical diagrams
-  with the `tikz-cd` package and `tikzcd` environment. Do not replace them with
-  screenshots or raster images. Preserve every node, label, arrow direction,
-  arrow style, and commutative relationship from the source.
-- Handle ordinary figures by priority: when the source PDF is a clean vector
-  PDF, re-render the figure region at 400 DPI with `pymupdf` and autocrop it as
-  the preferred asset (perfect clarity, no raster blur); redraw simple figures
-  with ordinary TikZ; keep `tikzcd` for arrow-and-node diagrams. For crooked
-  crops feed a hand-verified `bbox` through an override table. Record any
-  exception.
-- Typeset display formulas uniformly in `align`, `aligned`, or `align*`
-  environments. Never place multiple `\[ \]` blocks side by side; merge them
-  into a single environment.
-- Use the `enumerate` environment for every ordered list; never type the
-  numbering manually.
-- Write Chinese double quotes with TeX ligatures: two grave accents for the
-  opening quote and two straight apostrophes for the closing quote. The
-  apostrophe pair alone renders a closing quote, and Unicode curly quotes
-  are not used in this template.
-- On the MathTranslations cover, keep the publisher line and the
-  `\Translator 翻译及重排` credit line directly below it, set slightly larger
-  than the publisher line, as the template sample shows.
-- With the MathTranslations template, introduce a concept once with
-  `\newterm{stable-key}{中文术语}{English term}`, write the Chinese term normally
-  afterward, and keep `\printterminology` as the final document content.
-- Follow the selected template's punctuation policy. The inspected
-  MathTranslations template uses Chinese punctuation except for an ASCII `.`
-  at the end of Chinese prose sentences.
-- Use `\label` plus the project's reference command for numbered objects. Do
-  not hard-code theorem, equation, section, figure, table, or page numbers in
-  translated prose.
-- Do not invent missing proof steps, citations, definitions, labels, or
-  references. Mark unresolved source ambiguity explicitly.
-- Read [references/latex-quality.md](references/latex-quality.md) when editing
-  TeX, resolving ambiguous notation, handling OCR, or repairing references.
-- When the job is a repair or a review of one defect class (equation numbers,
-  diagrams, footnotes, hard-coded references, bookmarks, a class upgrade),
-  load the matching skill in [Specialized skills](#specialized-skills) before
-  editing. The root rules still apply.
+- 翻译数学含义，而不是句子的形状。用自然、简洁的中文，同时保留定义、假设、量词、逻辑依赖、记号、公式内容、定理的成立状态，以及「if」「only if」「unique」「respectively」这类词的语气分量。
+- 数学内容留在 LaTeX 里。源文的宏和环境可靠时就复用。不要把公式改写成散文、截图或 Unicode 仿制字符。
+- 保留定理类环境、公式结构、参考文献链接、脚注、插图、表格和章节层级。
+- 交换图、态射图、范畴图、拉回或推出方图，以及其他用箭头和节点表达的数学图，一律用 `tikz-cd` 宏包和 `tikzcd` 环境重绘。不要用截图或位图替代。源文中的每个节点、标签、箭头方向、箭头样式和交换关系都要保留。
+- 普通插图按优先级处理：源 PDF 是干净的矢量 PDF 时，用 `pymupdf` 以 400 DPI 重新渲染插图区域并自动裁切，作为首选素材（清晰无噪、无位图模糊）；简单图形用普通 TikZ 重绘；箭头加节点的图仍用 `tikzcd`。裁切歪斜时，通过覆盖表填入手工核过的 `bbox`。任何例外都要记录。
+- 行间公式统一用 `align`、`aligned` 或 `align*` 环境排版。绝不要把多个 `\[ \]` 块并排放，合并进同一个环境。
+- 所有有序列表都用 `enumerate` 环境，编号不要手打。
+- 中文双引号用 TeX 连字输入：开引号用两个重音符，闭引号用两个直撇号。单写撇号对即可排出闭引号，本模板不使用 Unicode 弯引号。
+- MathTranslations 封面上，出版方信息行下方紧接 `\Translator 翻译及重排` 这一署名行，字号比出版方行略大，按模板样例排。
+- 使用 MathTranslations 模板时，一个概念只用 `\newterm{stable-key}{中文术语}{English term}` 引入一次，之后正常写中文术语，并把 `\printterminology` 放在文档内容末尾。
+- 遵守所选模板的标点规定。检查过的 MathTranslations 模板使用中文标点，只有中文散文句末用 ASCII `.`。
+- 带编号的对象用 `\label` 加上项目自带的引用命令。译文中不要硬写定理、公式、章节、插图、表格或页码。
+- 不要补写原文中缺失的证明步骤、参考文献、定义、标签或引用。原文含义不明的地方要明确标注。
+- 编辑 TeX、处理歧义记号、处理 OCR 或修复引用时，读 [references/latex-quality.md](references/latex-quality.md)。
+- 任务只涉及某一类缺陷的修复或复核时（公式编号、图、脚注、硬编码引用、书签、类升级），编辑前先加载 [专项技能](#专项技能) 中对应的技能。根规则同样适用。
 
-## Verify
+## 核对
 
-Verification is part of the translation, not an optional final polish.
+核对是翻译的一部分，不是可选的收尾润色。
 
-1. Compile early and repeatedly with a **complete build**. For
-   `mathtranslation.cls` (ctexbook v3.x) the engine is XeLaTeX, not pdfLaTeX:
+1. 尽早并反复地用**完整构建**编译。`mathtranslation.cls`（ctexbook v3.x）用 XeLaTeX 引擎，不是 pdfLaTeX：
 
    ```text
    xelatex → xelatex → biber → xelatex → xelatex
    ```
 
-   If the project writes a `.idx`, insert `texindy` immediately before the
-   final `xelatex`, with `LC_ALL=C`, `LANG=C`, and `LC_CTYPE=C`:
+   项目生成 `.idx` 时，在最后一次 `xelatex` 之前插入 `texindy`，并设置 `LC_ALL=C`、`LANG=C`、`LC_CTYPE=C`：
 
    ```text
    xelatex → xelatex → biber → xelatex → texindy → xelatex
    ```
 
-   Judge the last `xelatex` log. One `xelatex` pass, or `pdflatex`, is not a
-   complete build. After a class or `main.tex` change, delete stale `*.aux`,
-   `*.toc`, `*.out`, `*.bbl`, `*.bcf`, `*.run.xml` (and a stale `*.ind` when
-   the index will be regenerated) before the first pass. `tools/build.sh` is
-   an optional book-project driver. If the project already has
-   `bash tools/build.sh full` and that command runs this sequence, read it
-   and use it. This repository does not include that script and does not
-   need it. Do not invent a substitute. Otherwise run `xelatex`, `biber`,
-   and `texindy` from `PATH`, or set `TEXLIVE_BIN` to the TeX Live `bin`
-   directory. Load
-   [skills/mathtranslation-build-verify/SKILL.md](skills/mathtranslation-build-verify/SKILL.md)
-   when a change must be proved correct rather than merely error-free. Its
-   `scripts/build_and_check.py` is the fallback when `tools/build.sh` is
-   absent; it runs this sequence and does not replace a driver the project
-   already has.
-2. Compare the generated PDF with the source PDF section by section. Measure
-   the printed-folio → PDF-page offset on this book (see
-   [references/workflow.md](references/workflow.md)); do not reuse another
-   book's constant. Also assert the *rendered* numbering by extracting text
-   from the PDF (期望 `定义 X.M.K`, `定理 X.Y`, `图 X.Y` when the project
-   remapped counters that way); a clean build can still ship wrong numbers.
-   Load `latex-eq-numbering-audit` when numbers must match the original one
-   by one.
-3. Perform three separate passes: Chinese language and terminology;
-   mathematics and structural fidelity; compilation and visual layout.
-   The structural pass is `latex-translation-fidelity-audit`. Diagrams,
-   display layout, footnotes, OCR math, hard-coded references, and bookmark
-   anchors each have a skill in the table below; load the one that matches
-   the defect instead of folding them into a single reading.
-4. Run `scripts/audit_latex.py <project-or-tex-file>` for deterministic checks.
-   Add `--profile mathtranslations` for projects based on the
-   `mathtranslation.cls` template, and use `--strict` when warnings should fail
-   CI.
-5. Read [references/review-checklist.md](references/review-checklist.md) before
-   declaring a chapter or project complete.
+   以最后一次 `xelatex` 的日志为准。跑一遍 `xelatex` 或用 `pdflatex` 都不是完整构建。改动类文件或 `main.tex` 后，第一次编译前删掉过期的 `*.aux`、`*.toc`、`*.out`、`*.bbl`、`*.bcf`、`*.run.xml`（索引会重新生成时还要删过期的 `*.ind`）。`tools/build.sh` 是书籍项目里的可选构建驱动脚本。项目里已经有 `bash tools/build.sh full` 且它执行的就是这个序列时，读过再用。本仓库不包含该脚本，也不需要它，不要另写替代品。否则从 `PATH` 调用 `xelatex`、`biber`、`texindy`，或把 `TEXLIVE_BIN` 设为 TeX Live 的 `bin` 目录。需要证明改动正确、而不只是没有报错时，加载 [skills/mathtranslation-build-verify/SKILL.md](skills/mathtranslation-build-verify/SKILL.md)。其中 `scripts/build_and_check.py` 是没有 `tools/build.sh` 时的备用方案，它执行的就是这个序列，不能取代项目已有的驱动脚本。
+2. 逐节把生成的 PDF 与源 PDF 比对。在本书上测出印刷页 → PDF 页的偏移量（见 [references/workflow.md](references/workflow.md)），不要沿用别的书的常数。同时从 PDF 提取文本，核对*实际排出*的编号（项目改写了计数器时，期望 `定义 X.M.K`、`定理 X.Y`、`图 X.Y`）；构建干净也可能带着错编号发布。要求编号与原书逐条一致时，加载 `latex-eq-numbering-audit`。
+3. 分三遍单独做：中文与术语；数学与结构忠实度；编译与视觉版面。结构那一遍用 `latex-translation-fidelity-audit`。图、行间版面、脚注、OCR 数学、硬编码引用和书签锚点，在下表各有对应技能；加载与缺陷匹配的那一个，不要把它们并进同一次通读。
+4. 用 `scripts/audit_latex.py <project-or-tex-file>` 做确定性检查。基于 `mathtranslation.cls` 模板的项目加 `--profile mathtranslations`；希望警告也导致 CI 失败时加 `--strict`。
+5. 宣布某章或整个项目完成之前，读 [references/review-checklist.md](references/review-checklist.md)。
 
-## Specialized skills
+## 专项技能
 
-`skills/` holds twelve skills. Read the matching `SKILL.md` when the condition
-in the table is true, then return here for the source-of-truth and
-complete-build rules.
+`skills/` 下有十二个技能。表中条件成立时读对应的 `SKILL.md`，然后回到这里执行权威来源和完整构建的规则。
 
-| When | Read |
+| 何时 | 读 |
 | --- | --- |
-| A `.tex` or `.cls` change must be compiled and the PDF checked (log, fonts, TOC, index, cross-references) | `skills/mathtranslation-build-verify/SKILL.md` |
-| An old ctexart / v1.x template must move onto `mathtranslation.cls` v3.x (ctexbook) | `skills/mathtranslation-cls-v31-upgrade/SKILL.md` |
-| Hard-coded references (`定理 3.4`, bare `(2.3)`, `§VI.7.2`) should become links | `skills/mathtranslation-hardref/SKILL.md` |
-| Final or mid-book fidelity: missing sections, bare cross-references, residual English, operator macros, fraktur | `skills/latex-translation-fidelity-audit/SKILL.md` |
-| Equation numbers must match the original, one by one | `skills/latex-eq-numbering-audit/SKILL.md` |
-| Display layout is wrong (over-wrapped, fake alignment, nested displays) and equation numbers must not change | `skills/latex-display-layout-audit/SKILL.md` |
-| Commutative diagrams drawn with `array`, or `tikzcd` arrows / rows / zero-rows to check | `skills/latex-array-diagram-audit/SKILL.md` |
-| An OCR re-typesetting must prove every footnote reached the PDF | `skills/latex-footnote-fidelity-audit/SKILL.md` |
-| Formulas, especially inside footnotes, look wrong because OCR mangled them before LaTeX | `skills/latex-ocr-math-defect-audit/SKILL.md` |
-| Bookmarks or the table of contents jump to the wrong place | `skills/latex-bookmark-anchor-audit/SKILL.md` |
-| A folder of existing math PDFs needs y-precise bookmarks | `skills/math-pdf-bookmark/SKILL.md` |
-| A scan has no text layer and needs OCR plus bookmarks | `skills/pdf-scanned-ocr-bookmark/SKILL.md` |
+| 改动 `.tex` 或 `.cls` 后必须编译并检查 PDF（日志、字体、目录、索引、交叉引用） | `skills/mathtranslation-build-verify/SKILL.md` |
+| 旧的 ctexart / v1.x 模板要迁到 `mathtranslation.cls` v3.x（ctexbook） | `skills/mathtranslation-cls-v31-upgrade/SKILL.md` |
+| 硬编码引用（`定理 3.4`、裸的 `(2.3)`、`§VI.7.2`）要改成链接 | `skills/mathtranslation-hardref/SKILL.md` |
+| 全书或中途的忠实度检查：缺节、裸交叉引用、残留英文、算子宏、花体字 | `skills/latex-translation-fidelity-audit/SKILL.md` |
+| 公式编号必须与原书逐条一致 | `skills/latex-eq-numbering-audit/SKILL.md` |
+| 行间版面有问题（换行过碎、假对齐、行间公式嵌套），且公式编号不能变 | `skills/latex-display-layout-audit/SKILL.md` |
+| 用 `array` 画的交换图，或需要核对 `tikzcd` 的箭头、行、零行 | `skills/latex-array-diagram-audit/SKILL.md` |
+| OCR 重排后要证明每条脚注都进入了 PDF | `skills/latex-footnote-fidelity-audit/SKILL.md` |
+| 公式（尤其脚注里的）看着不对，因为 OCR 在进入 LaTeX 之前就损坏了公式 | `skills/latex-ocr-math-defect-audit/SKILL.md` |
+| 书签或目录跳到了错误位置 | `skills/latex-bookmark-anchor-audit/SKILL.md` |
+| 一个存放已有数学 PDF 的目录需要 y 坐标精确的书签 | `skills/math-pdf-bookmark/SKILL.md` |
+| 扫描件没有文本层，需要 OCR 加书签 | `skills/pdf-scanned-ocr-bookmark/SKILL.md` |
 
-Run a bundled script from that skill's `scripts/` directory, with the project path, PDF, or environment variable the skill names. Those paths are the files this repository ships. A filename mentioned in a skill but absent from that directory is an optional tool in a book project: use it only if that project already has it. This repository does not need it. Do not invent a substitute.
+从该技能的 `scripts/` 目录运行仓库附带的脚本，按技能指明的方式传入项目路径、PDF 或环境变量。上面的路径就是本仓库随附的文件。技能里提到、但该目录下没有的文件名，是书籍项目里的可选项：项目里本来就有才用。本仓库不需要它，不要另写替代品。
 
-## Report The Result
+## 报告结果
 
-Summarize:
+汇总：
 
-- translated or reviewed scope;
-- source files and authority used;
-- build command and whether it succeeded;
-- checks performed;
-- unresolved ambiguities, suspected source errors, missing assets, or visual
-  differences that still need human judgment.
+- 翻译或复核的范围；
+- 使用的源文件与权威来源；
+- 构建命令及是否成功；
+- 做过的检查；
+- 尚未解决的歧义、疑似原文错误、缺失素材，或仍需人工判断的版面差异。

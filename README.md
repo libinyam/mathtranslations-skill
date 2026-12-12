@@ -1,8 +1,6 @@
 # MathTranslations
 
-An agent skill for rigorous Chinese mathematical translation. It turns a book, paper, notes, or an existing LaTeX project into a translation that can be compiled, checked against the source, and maintained.
-
-一个平台无关的数学翻译技能。它把书籍、论文、讲义或已有 LaTeX 项目译成可编译、可对照原文、可继续维护的中文 LaTeX，也用于复核和修复现有译稿。任何能阅读 Markdown、访问项目文件并运行必要命令的 Agent 都可以使用。工作流整理自 [MathTranslations 数学翻译指南](https://mathtranslations.org/guide/)。
+一个平台无关、面向严谨中文数学翻译的 Agent Skill。它把书籍、论文、讲义或已有 LaTeX 项目译成可编译、可对照原文、可继续维护的中文 LaTeX，也用于复核和修复现有译稿。任何能阅读 Markdown、访问项目文件并运行必要命令的 Agent 都可以使用。工作流整理自 [MathTranslations 数学翻译指南](https://mathtranslations.org/guide/)。
 
 ## 做什么
 

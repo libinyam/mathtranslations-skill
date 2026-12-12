@@ -1,67 +1,67 @@
 ---
 name: mathtranslation-build-verify
-description: "Compile a LaTeX document and prove the PDF is right, not merely that the log is quiet. Use when a .tex or .cls change must be validated, when diagnosing an error, or when checking fonts, cross-references, the TOC, or the terminology index. The complete build is XeLaTeX: xelatex, xelatex, biber, xelatex, xelatex, with texindy in the C locale before the final pass only if a .idx exists."
+description: "编译 LaTeX 文档，并证明 PDF 是对的，而不只是日志没有报错。当 .tex 或 .cls 的改动必须验证、当排查一个报错、当检查字体、交叉引用、目录、术语索引时使用。完整构建是 XeLaTeX：xelatex、xelatex、biber、xelatex、xelatex；只有在存在 .idx 时，才在最后一次之前用 C locale 跑 texindy。"
 ---
 
-# Build and verify
+# 构建与验证
 
-`mathtranslation.cls` and `tools/build.sh` belong to the book project when that project already has them. This repository does not include either file and does not need them. Do not invent a class or a build script. If the project already has a driver and it runs the sequence below, use that driver. Otherwise:
+`mathtranslation.cls` 和 `tools/build.sh` 属于书籍项目，前提是该项目已经有它们。本仓库不包含这两个文件，也不需要它们。不要自造类文件或构建脚本。如果项目已经有构建驱动脚本且它执行的是下面的序列，就用它。否则：
 
 ```bash
 python <this-skill>/scripts/build_and_check.py <project_dir>
 ```
 
-`xelatex`, `biber`, and `texindy` come from `PATH`, or from `TEXLIVE_BIN`. The job name defaults to `main` (`MT_JOB`). Python is whatever `python` resolves to; PDF inspection needs `pymupdf`.
+`xelatex`、`biber` 和 `texindy` 来自 `PATH`，或来自 `TEXLIVE_BIN`。job 名默认为 `main`（`MT_JOB`）。Python 就是 `python` 解析到的那个；检查 PDF 需要 `pymupdf`。
 
-## Complete build
+## 完整构建
 
-XeLaTeX, not pdfLaTeX. Same sequence as the root skill:
+用 XeLaTeX，不用 pdfLaTeX。序列与根技能相同：
 
 ```text
 xelatex → xelatex → biber → xelatex → xelatex
 ```
 
-If `<job>.idx` exists, insert this immediately before the final `xelatex`. `texindy` exits 2 on a UTF-8 locale and then LaTeX silently reuses the old `.ind`:
+若存在 `<job>.idx`，把下面这条紧接在最后一次 `xelatex` 之前插入。`texindy` 在 UTF-8 locale 下以 2 退出，之后 LaTeX 会静默复用旧的 `.ind`：
 
 ```text
 LC_ALL=C LANG=C LC_CTYPE=C texindy -M texindy -I xelatex -C utf8 <job>.idx
 ```
 
-Omit `biber` when there is no `.bcf`, and `texindy` when there is no `.idx`. Judge the **last** `xelatex`. Keep `-file-line-error`. Do not pass `-output-directory` when the project path is non-ASCII (`I can't write on file main.log`); build with the working directory set to the project.
+省略 `biber`（当没有 `.bcf` 时），省略 `texindy`（当没有 `.idx` 时）。以**最后一次** `xelatex` 为准。保留 `-file-line-error`。项目路径含非 ASCII 字符时不要传 `-output-directory`（会报 `I can't write on file main.log`）；把工作目录设成项目目录再构建。
 
-The `imakeidx` reminder to run xelatex again is timestamp noise: each pass rewrites `.idx`. Hash `.idx`, rerun `texindy`, hash `.ind`. An unchanged `.ind` hash means the index already matches.
+`imakeidx` 提示再跑一次 xelatex 是时间戳噪声：每一遍都会重写 `.idx`。对 `.idx` 求哈希，重跑 `texindy`，对 `.ind` 求哈希。`.ind` 哈希不变说明索引已经一致。
 
-The `.ind` name must be the one the log inputs (`(./main-main.ind` for the default index under `imakeidx`). A file written to another name is never read, and the printed index stays stale.
+`.ind` 的文件名必须是日志里输入的那个（`(./main-main.ind`，即 `imakeidx` 下的默认索引）。写到别的名字的文件永远不会被读，印出来的索引一直是旧的。
 
-## Log
+## 日志
 
-Count both patterns on the last log. Under `-file-line-error`, `./ch04.tex:665: Missing } inserted.` has no leading `!`.
+在最后一次日志上数这两种模式。在 `-file-line-error` 下，`./ch04.tex:665: Missing } inserted.` 前面没有 `!`。
 
-- `^! ` and `\.(tex|cls):[0-9]+:` — both must be 0
-- `Missing character` — 0. With `fontset=none` this is a vanished glyph
-- `undefined` on the last pass — 0
-- `Font shape ... undefined` — a CJK `\textbf` inside a FandolFang theorem body falls back to regular weight. Use `\emph`. Confirm the span font in the PDF (`FandolHei-Bold` versus `FandolFang-Regular`), not by eye
+- `^! ` 和 `\.(tex|cls):[0-9]+:` —— 两者都必须是 0
+- `Missing character` —— 0。在 `fontset=none` 时这意味着字形消失
+- 最后一遍出现 `undefined` —— 0
+- `Font shape ... undefined` —— FandolFang 定理正文里的中文 `\textbf` 回退到了常规字重。改用 `\emph`。在 PDF 里确认该段字体（`FandolHei-Bold` 还是 `FandolFang-Regular`），不要靠肉眼
 
-`Overfull` / `Underfull` are reported. They are not a substitute for the checks above.
+`Overfull` / `Underfull` 会报出来。它们不能代替上面那些检查。
 
 ## PDF
 
-Render a few pages (cover, a body page, contents, last page) and read the text with `pymupdf`. If the running model cannot view the PNG, say so and use `get_text` and font names. Check that the logo resolved, contents entries are numbered, cross-references are not `??`, and the terminology index has page numbers.
+渲染几页（封面、一个正文页、目录、末页），用 `pymupdf` 读文本。若当前模型无法查看 PNG，就说明这一点，改用 `get_text` 和字体名。检查 logo 是否解析出来、目录条目是否带编号、交叉引用是不是 `??`、术语索引有没有页码。
 
-Bookmarks: a starred heading plus `\addcontentsline` borrows the previous anchor unless `\phantomsection` sits **after** the heading. The `bookmark` package can stop rewriting `.out` under XeLaTeX; delete `.out`, rebuild, and confirm it returns. `\printindex` needs `\cleardoublepage\phantomsection` before it. Details are `latex-bookmark-anchor-audit`. Verify with `doc.get_toc()`, not only with `main.out`.
+书签：带星号的标题加 `\addcontentsline` 会借用上一个锚点，除非 `\phantomsection` 位于标题**之后**。在 XeLaTeX 下，`bookmark` 宏包可能不再重写 `.out`；删掉 `.out`，重新构建，确认它恢复。`\printindex` 之前需要 `\cleardoublepage\phantomsection`。细节见 `latex-bookmark-anchor-audit`。用 `doc.get_toc()` 验证，不要只看 `main.out`。
 
-## Displays that overflow
+## 溢出行间公式
 
-Measure each row (`\sbox` + `\the\wd`, preamble matching the document). Split a row wider than the measure at a top-level relation. In `aligned`, one wide cell before the first `&` widens the column for every row; put the content after `&`. Keep `\label` and `\tag` outside the split, and diff the aux numbers so a rebreak cannot renumber equations.
+逐行量宽度（`\sbox` + `\the\wd`，导言区要与文档一致）。比版心宽的行在顶层关系符处断开。在 `aligned` 里，第一个 `&` 之前有一个宽单元格会把整列撑宽，所有行都受影响；内容要放在 `&` 之后。`\label` 和 `\tag` 留在断开之外，并 diff aux 里的编号，免得重新断行改变公式编号。
 
-## Traps that change the diagnosis
+## 会改变诊断结论的坑
 
-- `&` at end of line inside `aligned`, with `mathtools` loaded, dies as `Missing control sequence inserted` when the cell later has a top-level operator. Write `&<content>` on one line. A probe without `mathtools` will not reproduce it.
-- `\IfFileExists` does not search `\graphicspath`.
-- A `\par` inside a `\titleformat` argument is not `\long` and reports `Paragraph ended before \ttl@format@ii`.
-- `ctexbook` already writes the chapter prefix into the `.toc`. A second `\numberline` overlaps it. There is no `\maketitle`; provide one before redefining it.
-- Moving to `ctexbook` numbers equations per chapter. Restore continuous numbering with `\counterwithout{equation}{chapter}` when the project requires it.
-- `@` is already a letter inside a `.cls`. `\makeatother` there breaks later internals.
-- `xdvipdfmx: fatal: Unable to open "main.pdf"` is a viewer lock. Retry the pass.
+- `&` 写在 `aligned` 里的行末，且加载了 `mathtools` 时，若该单元格后面有顶层运算符，就会以 `Missing control sequence inserted` 报错。把 `&<content>` 写在一行里。不加载 `mathtools` 的探针复现不出这个错误。
+- `\IfFileExists` 不搜索 `\graphicspath`。
+- `\par` 在 `\titleformat` 参数里不是 `\long`，会报 `Paragraph ended before \ttl@format@ii`。
+- `ctexbook` 已经把章前缀写进 `.toc`。再加一个 `\numberline` 会与之重叠。没有 `\maketitle`；重新定义之前先自己提供一个。
+- 改用 `ctexbook` 后公式按章编号。项目需要连续编号时，用 `\counterwithout{equation}{chapter}` 恢复。
+- `@` 在 `.cls` 里已经是字母。在那里执行 `\makeatother` 会破坏后面的内部命令。
+- `xdvipdfmx: fatal: Unable to open "main.pdf"` 是查看器占着文件。重跑这一遍即可。
 
-Write project files as UTF-8 without a BOM, and keep each file's existing newline. Do not put a non-ASCII path inside a generated `.ps1` or `.bat`.
+项目文件写成 UTF-8 且不带 BOM，保留各文件原有的换行。不要在生成的 `.ps1` 或 `.bat` 里放非 ASCII 路径。

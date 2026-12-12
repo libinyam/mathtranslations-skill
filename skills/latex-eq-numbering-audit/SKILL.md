@@ -1,46 +1,46 @@
 ---
 name: latex-eq-numbering-audit
 description: >
-  Audit equation numbers of a re-typeset LaTeX book against the original, then fix
-  the mismatches. Use when a numbered display was flattened inline, a chapter opening
-  did not reset the counter, label names disagree with the rendered numbers, or roman
-  tags (i)(ii)(iii) were printed as arabic.
+  核对重排版 LaTeX 书籍的公式编号与原书是否一致，然后修掉不一致之处。当出现下列情况时使用：
+  带编号的行间公式被压成行内；章首没有重置计数器；
+  标签名与渲染出来的编号对不上；
+  或者 (i)(ii)(iii) 这类罗马编号被印成了阿拉伯数字。
 agent_created: true
 ---
 
-# Equation numbers against the original
+# 公式编号与原书对照
 
-Vote on each section's maximum arabic tag. A source value of 0 means no data and is ignored.
+对每一节的阿拉伯编号最大值做表决。某个来源的值是 0 表示没有数据，忽略。
 
-| Source | What it is |
+| 来源 | 是什么 |
 | --- | --- |
-| A | Our build: labels versus `main.aux`, and a hand recount of the counter |
-| B | Structured OCR (`formula_number` by geometry), if the project has it |
-| C | A second OCR markdown. Corroboration only; old scans drop most displays |
-| D | The original PDF's right-margin tag band |
+| A | 我们的构建：标签对 `main.aux`，外加对计数器的人工重数 |
+| B | 结构化 OCR（按几何位置给出 `formula_number`），前提是项目里已有 |
+| C | 第二份 OCR markdown。只作旁证；老扫描件丢掉大多数公式 |
+| D | 原书 PDF 右边距的编号带 |
 
-`CONFLICT`: every source that has data agrees, and disagrees with us. Fix. `layer-ok`: D agrees with us. `layer-diff`: D disagrees; inspect, usually a boundary or gap-filter artifact. `agree`: all agree.
+`CONFLICT`：所有有数据的来源彼此一致，却与我们印出的不一致。修。`layer-ok`：D 与我们一致。`layer-diff`：D 与我们不一致；去查，通常是分节边界或间隙过滤造成的。`agree`：全部一致。
 
-Do not read formulas from the text layer. The right-margin tags are usable once filtered.
+不要从文本层读公式。右边距的编号过滤之后才可用。
 
-## Our numbers
+## 我们的编号
 
-Labels are often named `eq:<Roman>.<section>.<n>`. The name is the intended original number; `\newlabel` is what we printed. The checker only understands that pattern.
+标签常命名为 `eq:<Roman>.<section>.<n>`。名字里的数字是原书预期的编号；`\newlabel` 是我们实际印出的。检查脚本只认这一种模式。
 
 ```bash
 python <this-skill>/scripts/audit_eq_numbering.py --aux main.aux
 ```
 
-- A constant offset (`rendered = name − 1`) means one numbered display is missing earlier.
-- A gap in `1,2,3,…` is a missing number. A duplicate is often a legitimate `(1')`.
-- Names can be sparse. If the names jump `.1, .3, .4`, the original `(2)` was dropped.
-- A hard-coded `($4$)` in the prose is usually a display that was flattened inline.
+- 恒定的偏移（`rendered = name − 1`）说明前面少了一个带编号的公式。
+- `1,2,3,…` 里出现断号，就是缺了一个编号。重复号往往是合法的 `(1')`。
+- 标签名可以是稀疏的。如果名字从 `.1, .3, .4` 跳过去，原书的 `(2)` 被丢了。
+- 正文里硬写的 `($4$)` 通常是被压成行内的公式。
 
-There is no counter simulator in this repository. Recount `\begin{equation}` / `\tag` in `\input` order, including resets, and compare with the aux before claiming "our number".
+本仓库没有计数器模拟器。按 `\begin{equation}` / `\tag` 在 `\input` 顺序重数，含重置，再与 aux 比对，然后才敢说「我们的编号」。
 
-## The original
+## 原书
 
-Measure the tag band on this PDF (`scripts/probe_eq_tags.py --pdf`). The default cut is `x0 ≥ 0.74 × page width`. A real tag also has a gap of about 8 pt to the text on its left; an inline "(1)" does not.
+在这个 PDF 上量编号带（`scripts/probe_eq_tags.py --pdf`）。默认切分位置是 `x0 ≥ 0.74 × page width`。真正的编号左侧与正文之间还约有 8 pt 的空隙；行内的 "(1)" 没有。
 
 ```bash
 python <this-skill>/scripts/find_orig_page.py --pdf ORIG.pdf "phrase"
@@ -49,22 +49,22 @@ python <this-skill>/scripts/textlayer_eqseq.py --pdf ORIG.pdf [--data-dir DIR]
 python <this-skill>/scripts/triangulate_eqnums.py --data-dir DIR [--strong]
 ```
 
-`textlayer_eqseq.py` keeps bracketed tags whose closing mark may be `)`, `]`, or `}`, rejects a tag with a gap under 8 pt, and splits sections at the first arabic `(1)` on a section's start page. If the book project already has `_orig_struct.json` and `_ours_eqseq.json`, pass them with `--data-dir`. The script writes `_textlayer_eqseq.json`. The vote reads those plus `_mineru_eqseq.json` when they are already there. This repository does not include generators for B, C, or the "ours" JSON and does not need them. Do not invent a substitute.
+`textlayer_eqseq.py` 保留带括号的编号，收尾符号可以是 `)`、`]` 或 `}`；空隙小于 8 pt 的编号被丢弃；并在某节起始页出现的第一个阿拉伯编号 `(1)` 处切分章节。若书籍项目里已经有 `_orig_struct.json` 和 `_ours_eqseq.json`，用 `--data-dir` 传进去。脚本写出 `_textlayer_eqseq.json`。表决时还会在已有 `_mineru_eqseq.json` 的情况下把它一起读入。本仓库不包含 B、C 和「我们的」JSON 的生成器，也不需要它们。不要另写替代品。
 
-Folio offset is `index − folio`, measured on two body pages (`--offset`). Roman front matter does not follow it.
+印刷页码偏移是 `index − folio`，在两个正文页上测得（`--offset`）。罗马文前页不适用。
 
-`verify_sections.py` compares one `CH.SEC` at a time. Pass `--chapter-cmd` and `--section-cmd` for macros shaped like `\ChapterMacro{ROMAN}{title}`. It is not an ordinary `\section` parser. Tag extraction uses a book-project module `compare_eq_numbers` (`extract(pdf, xmin, page_indices) -> {page, num}`, `page` 1-based) only when that project already provides it. This repository does not include that module and does not need it. Do not invent a substitute. Without the module the script stops; use the shipped scripts above for the vote.
+`verify_sections.py` 每次比较一个 `CH.SEC`。传入 `--chapter-cmd` 和 `--section-cmd`，用于形如 `\ChapterMacro{ROMAN}{title}` 的宏。它不是普通的 `\section` 解析器。编号提取用的是书籍项目里的模块 `compare_eq_numbers`（`extract(pdf, xmin, page_indices) -> {page, num}`，`page` 从 1 开始），且只在该项目已经提供该模块时使用。本仓库不包含这个模块，也不需要它。不要另写替代品。没有该模块时脚本会停下；表决请用上面随仓库提供的脚本。
 
-## Fixes
+## 修法
 
-- Restore a missing numbered display as `equation` (or a `minipage` inside `equation` when the original numbered a prose condition).
-- Roman tags `(i)…(viii)` that sit between arabic numbers must not step the arabic counter. Use a starred environment and `\tag`. `\tag` in an unstarred environment still steps.
-- An unnumbered chapter introduction inherits the previous counter when the reset is hooked only to `\section`. Reset at the chapter start.
-- A display the original leaves unnumbered becomes `\[ \]`, and `\eqref` to it becomes prose. Confirm the next page too: the first tags may sit on the following folio.
-- After the label exists, `($1$)` becomes `\eqref{...}` only if every such literal in the section means that equation.
+- 缺失的带编号公式用 `equation` 恢复（原书给一段文字条件编号时，用 `minipage` 放进 `equation`）。
+- 夹在阿拉伯编号之间的罗马编号 `(i)…(viii)` 不能推进阿拉伯计数器。用带星号的环境加 `\tag`。不带星号的环境里 `\tag` 仍会推进。
+- 当重置只挂在 `\section` 上时，无编号的章首引言会继承上一个计数器。在章首重置。
+- 原书不编号的公式改成 `\[ \]`，指向它的 `\eqref` 改成正文文字。也要核对下一页：最早的编号可能落在后一个印刷页上。
+- 标签存在之后，`($1$)` 才能改成 `\eqref{...}`，前提是这一节里每个这样的字面量都指同一条公式。
 
-`layer-diff` is usually a section boundary (the first `(1)` was unreadable, so tags were billed to the previous section), a tail lost at the next section's start page, a gap filter that rejected a tag sitting close to its display, or OCR that no longer matches. If the geometric OCR agrees with us, record it and stop.
+`layer-diff` 多数是分节边界问题（第一个 `(1)` 读不出来，编号被算到上一节），或下一节起始页上丢掉的尾段，或间隙过滤器把贴着公式的编号滤掉，或 OCR 已经不再匹配。若几何 OCR 与我们一致，记录下来即可收工。
 
-## Close
+## 收尾
 
-Complete XeLaTeX build. Last log: 0 errors, no undefined references. Re-check the aux and the vote until `CONFLICT` is empty. Equation numbers are supposed to change `\eqref`; pagination moves. If the book project already has an index rebaser, rerun it. This repository does not include that rebaser and does not need one. Do not invent a substitute. Keep each file's existing newline.
+完整 XeLaTeX 构建。最后一次日志：0 error、无未定义引用。反复核对 aux 和表决结果，直到 `CONFLICT` 为空。公式编号本来就会改变 `\eqref`，页码会移动。若书籍项目里已经有索引重定基脚本，就再跑一次。本仓库不包含该脚本，也不需要。不要另写替代品。保留该文件原有的换行。

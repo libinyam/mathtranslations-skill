@@ -1,6 +1,6 @@
 ---
 name: latex-display-layout-audit
-description: Audit display-math layout in a re-typeset LaTeX math book against the original PDF, then repair over-wrapped formulas, fake alignment, nested displays, and spaced hyphens inside \text, without changing any equation number.
+description: 对照原书 PDF 审计重排版 LaTeX 数学书的行间公式版面，修复过度换行的公式、假对齐、嵌套的行间公式，以及 \text 内部被加了空格的连字符，且不改动任何公式编号。
 agent_created: true
 ---
 

@@ -1,43 +1,43 @@
 ---
 name: mathtranslation-hardref
-description: "Convert hard-coded references in a Chinese math translation into clickable cross-references. Covers theorem and equation prose (定理 3.4, 方程 (22)) and bare printed numbers ((2.3), §VI.7.2, cross-chapter refs). Use after a clean build when those strings should become \\ref or \\eqref. The number must come from field 1 of \\newlabel, and only a unique candidate is converted."
+description: "把中文数学译稿中的硬编码引用改成可点击的交叉引用。覆盖定理与公式的正文表述（定理 3.4、方程 (22)）以及裸印刷编号（(2.3)、§VI.7.2、跨章引用）。在完整构建之后使用：这些字符串应改写为 \\ref 或 \\eqref。编号必须取自 \\newlabel 的第 1 个字段，且只有唯一候选时才转换。"
 agent_created: true
 ---
 
-# Hard-coded references
+# 硬编码引用
 
-Convert a printed number to a link only when one label has that printed number, the right kind, and the right chapter scope. Anything else stays literal.
+只有当某个标签同时具备该印刷编号、正确的类型和正确的章节范围时，才把印刷编号改成链接。其余情况保持字面写法。
 
-`mathtranslation.cls` v3.x is ctexbook. Theorem numbering is whatever that class and `main.tex` actually set (often per chapter, definitions sometimes per section). Use the project's `\ref` / `\eqref` / `\autoref` / `\cref`. Read the class before assuming a macro name.
+`mathtranslation.cls` v3.x 就是 ctexbook。定理编号取决于该文档类和 `main.tex` 实际设置的方式（通常按章，定义有时按节）。用项目自带的 `\ref` / `\eqref` / `\autoref` / `\cref`。先读文档类，再假定宏名。
 
-## Map
+## 对照
 
-From `main.aux`, field 1 of `\newlabel{lab}{{PRINTED}{page}...{counter.a.b}{}}` is the printed number. The anchor's first integer is often the chapter, so it is not the printed number. Skip `@cref` lines. Parse nested braces.
+在 `main.aux` 中，`\newlabel{lab}{{PRINTED}{page}...{counter.a.b}{}}` 的第 1 个字段是印刷编号。锚点的第一个整数常常是章号，因此不是印刷编号。跳过 `@cref` 行。解析嵌套花括号。
 
-Kind, in order: an explicit `§` or `\S`; a preceding 定义/定理/命题/引理/推论/注/例; a preceding 习题/练习; a `[...]` hint on the same line (usually an exercise); a nearby `\ref{ex:`; else subsection, then theorem, then exercise. Check a mixed bracket against the original.
+类型按以下顺序判定：显式的 `§` 或 `\S`；前置的定义/定理/命题/引理/推论/注/例；前置的习题/练习；同一行的 `[...]` 提示（通常是习题）；附近的 `\ref{ex:`；否则依次是节、定理、习题。混合的括号要对照原文判断。
 
-Section numbers that already include the chapter become a plain `\ref`. Theorem and exercise numbers that omit the chapter keep a literal chapter prefix: `VI.\ref{label}`.
+已含章号的节号改成普通 `\ref`。省略章号的定理号和习题号保留字面的章前缀：`VI.\ref{label}`。
 
-Replace the number, not the prefix, or a `§` already outside the match is doubled.
+替换编号本身，不替换前缀；否则已在匹配范围之外的 `§` 会被重复一次。
 
-## Which script
+## 用哪个脚本
 
-`scripts/convert_hardrefs.py` is the legacy ctexart / `part*.tex` converter. It emits `\thmref`-style macros. Dry-run by default; `--apply` only when those macros exist. `MT_ROOT`, `MT_PART_GLOB` (default `part*.tex`), `MT_GF_PARTS` (files that share counters, in `main.tex` order), `MT_AUX`.
+`scripts/convert_hardrefs.py` 是旧的 ctexart / `part*.tex` 转换器。它生成 `\thmref` 风格的宏。默认只做试运行；只有项目里已有这些宏时才用 `--apply`。`MT_ROOT`、`MT_PART_GLOB`（默认 `part*.tex`）、`MT_GF_PARTS`（共享计数器的文件，按 `main.tex` 中的顺序）、`MT_AUX`。
 
-`scripts/convert_bare_refs.py` is the book-class converter for bare `(2.3)` / `见 3.25`. Dry-run; `--go` writes. It reads the aux by chapter. A single integer in parentheses is often a `\tag`, not a theorem: leave it. Unlabeled hand-set items get `\phantomsection\hypertarget{item:<chap>.<N.M>}{}` and `\hyperlink`, not a new `\label` that would change the bold line. `\phantomsection` is required or the link reuses the previous anchor.
+`scripts/convert_bare_refs.py` 是处理裸 `(2.3)` / `见 3.25` 的书类转换器。默认试运行；`--go` 才写文件。它按章读取 aux。括号里的单个整数常常是 `\tag`，不是定理：不要动。没有标签的手工编号项用 `\phantomsection\hypertarget{item:<chap>.<N.M>}{}` 和 `\hyperlink`，不要新建会改变粗体行的 `\label`。必须写 `\phantomsection`，否则链接会复用上一个锚点。
 
-Internal "p. N" becomes `\pageref` of a real label, or a new `\phantomsection\label{pg:...}` at the target sentence. Do not retarget `\erratum` notes or another book's page numbers.
+文中的 "p. N" 改成指向真实标签的 `\pageref`，或在目标句处新建 `\phantomsection\label{pg:...}`。不要改指 `\erratum` 注记或别的书的页码。
 
-Cross-chapter `(II, § 1)` uses the project's section label. Unify *this* book's chapter numerals with the style the headings print, and link them. Leave another book's chapter style as the source wrote it. Mask comments before scanning; a file-header comment is not a reference.
+跨章的 `(II, § 1)` 使用项目的节标签。把*本书*的章号统一成标题印出的样式，并加上链接。另一本书的章号样式按原文写法保留。扫描前先屏蔽注释；文件头注释不是引用。
 
-## Leave unchanged
+## 保持不变
 
-- Illustrative text in a translator's note (`如``定理 3.4''`).
-- A number whose scheme the translation does not use, including an unlabeled statement until a human adds the label.
-- A prose word that names the wrong environment. That is an editorial choice: keep the word and point at the real label, or fix the environment. Do not guess.
+- 译者注中的示例文字（`如``定理 3.4''`）。
+- 译稿不使用的编号体系，包括在人工补上标签之前没有标签的陈述。
+- 正文里指错环境的用词。这是编辑取舍：要么保留该词并指向真实标签，要么修好环境。不要猜。
 
-## Close
+## 收尾
 
-Complete XeLaTeX build. On the last log: 0 errors (both `^!` and `file.tex:line:`), 0 undefined references, 0 multiply-defined. The visible words stay the same; they are now links. `\hypertarget` does not appear in the aux. Re-run `scripts/audit_latex.py --profile mathtranslations` and expect fewer hard-coded-reference warnings.
+完整 XeLaTeX 构建。最后一次日志：0 error（`^!` 与 `file.tex:line:` 都为 0）、0 undefined reference、0 multiply-defined。可见文字不变，只是变成了链接。aux 里不出现 `\hypertarget`。重跑 `scripts/audit_latex.py --profile mathtranslations`，硬编码引用警告应减少。
 
-Preserve each file's newline. Counters run across `\input` in `main.tex` order; do not simulate one file alone.
+保留每个文件原有的换行。计数器跨 `\input` 按 `main.tex` 中的顺序累加；不要只模拟单个文件。

@@ -1,18 +1,18 @@
 ---
 name: latex-bookmark-anchor-audit
-description: >
-  Repair PDF bookmark and TOC anchors so a click lands on the heading. Use when a
-  bookmark jumps to the wrong place, when a starred heading is paired with
-  \addcontentsline, or when every section should have an exercises entry. The cause
-  is that a starred heading creates no hyperref destination.
+description: >-
+  修复 PDF 书签与目录锚点，使点击落在标题上。当书签跳到错误位置、
+  当带星号的标题与 \addcontentsline 配对、
+  或当每个节都应配习题条目时使用。
+  原因是带星号的标题不创建 hyperref 目标。
 agent_created: true
 ---
 
-# Bookmark anchors
+# 书签锚点
 
-A starred heading (`\subsection*{习题}`, `\section*{Bibliographie}`) does not call `\refstepcounter` and defines no destination. The following `\addcontentsline` inherits `\@currentHref`, so the `.toc` stores a borrowed anchor (`theorem.5.20`) while the printed page is still right.
+带星号的标题（`\subsection*{习题}`、`\section*{Bibliographie}`）不调用 `\refstepcounter`，也不定义目标。紧随其后的 `\addcontentsline` 会继承 `\@currentHref`，于是 `.toc` 里存的是借来的锚点（`theorem.5.20`），而印刷页码仍然正确。
 
-Canonical order:
+标准顺序：
 
 ```latex
 \subsection*{习题}
@@ -20,31 +20,31 @@ Canonical order:
 \addcontentsline{toc}{subsection}{习题}
 ```
 
-`\phantomsection` comes **after** the heading. Before it, a heading that moves to the next page leaves the anchor on the previous page. The TOC page stays correct; the bookmark is one page early.
+`\phantomsection` 要放在标题**之后**。放在它前面时，标题一旦挪到下一页，锚点就留在上一页。目录页码仍然正确；书签会早一页。
 
-A healthy `.toc` anchor for this case looks like `section*.N`. `theorem.*`, `proof.*`, `subsection.*`, `paragraph*.*` are borrowed.
+这种情况下，健康的 `.toc` 锚点形如 `section*.N`。`theorem.*`、`proof.*`、`subsection.*`、`paragraph*.*` 都是借来的。
 
-These shapes all become the three lines above. Absorb a `\phantomsection` that already sits immediately above the block, so a second run does not double it. No normaliser is bundled; edit the block, or have the project run its own idempotent rewrite and check that a dry run reports nothing left to change.
+以上形状都要改成上面那三行。如果块的上方紧邻处已经有 `\phantomsection`，就把它吸收进来，这样第二次运行不会重复添加。本技能不附带规范化脚本；直接改这一块，或让项目运行自己的幂等改写，并确认试运行报告没有待改内容。
 
-| Shape | Missing |
+| 形状 | 缺什么 |
 | --- | --- |
-| Starred heading, then `\addcontentsline` | The anchor |
-| Starred heading alone | Anchor and TOC entry |
-| `\begin{center}\textbf{...}\end{center}` | Anchor, TOC entry, and the heading command |
-| `\addcontentsline` with no heading | Anchor and the heading |
-| Heading and `\addcontentsline` on one line | The anchor; split into three lines |
+| 带星号的标题，后接 `\addcontentsline` | 锚点 |
+| 只有带星号的标题 | 锚点和目录条目 |
+| `\begin{center}\textbf{...}\end{center}` | 锚点、目录条目和标题命令 |
+| 没有标题的 `\addcontentsline` | 锚点和标题 |
+| 标题和 `\addcontentsline` 在同一行 | 锚点；拆成三行 |
 
-Where every section ends in an exercises booklet, the number of those blocks equals the number of `\section` in the chapter. A gap is a booklet whose heading was never set. Check the original before adding one.
+当每一节都以习题册结尾时，这些块的数量等于该章中 `\section` 的数量。数量对不上，说明有一个习题册的标题从未设置。添加之前先查原书。
 
-## Check
+## 检查
 
 ```python
 import pymupdf
 toc = pymupdf.open("main.pdf").get_toc(simple=False)  # level, title, page, dest
 ```
 
-Measure this book's offset on a body page (`offset = index − folio`). Compare bookmark page with printed page plus that offset. `bookmarksnumbered` titles contain the number, so match with `in`. Chapter is level 1, `\section` is 2, `\subsection` and the exercises booklet are 3. A working destination has a real page. `dest["to"]` is PDF coordinates, origin at the bottom left; on A4 a heading sits near the top, not the bottom.
+在正文页上测本书的偏移（`offset = index − folio`）。把书签页码与印刷页码加该偏移作比较。`bookmarksnumbered` 的标题含编号，所以用 `in` 匹配。章是 1 级，`\section` 是 2 级，`\subsection` 和习题册是 3 级。可用的目标必须有真实页码。`dest["to"]` 是 PDF 坐标，原点在左下；在 A4 上标题靠近页顶，不靠近页底。
 
-Write the edit to a file rather than a `python -c` one-liner. Keep the file's existing newline (`\r\n` if that is what it had). Then the complete XeLaTeX build from the root skill: one pass still shows the old anchor. If a viewer holds `main.pdf`, the write fails; close it.
+把改动写进文件，不要用 `python -c` 一行命令。保留文件原有的换行（可能是 `\r\n`）。然后按根技能执行完整 XeLaTeX 构建：只跑一遍仍会显示旧锚点。若查看器正打开着 `main.pdf`，写入会失败；把它关掉。
 
-This skill ships no script.
+本技能不附带脚本。

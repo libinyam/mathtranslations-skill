@@ -1,126 +1,85 @@
-# LaTeX And Mathematical Fidelity
+# LaTeX 与数学忠实度
 
-Read this reference when editing TeX, recovering content from OCR, resolving
-notation, or repairing a translated project.
+编辑 TeX、从 OCR 恢复内容、澄清记号或修复译稿时，查阅这份参考。
 
-## Preserve Semantic Structure
+## 保留语义结构
 
-- Keep definitions, lemmas, propositions, theorems, corollaries, remarks,
-  examples, exercises, proofs, and solutions in their corresponding semantic
-  environments.
-- Preserve the distinction between assumptions and conclusions.
-- Check every negation, quantifier, comparison sign, set operation, index,
-  bound, and condition.
-- Keep equation grouping and alignment when it communicates derivation or
-  equivalence.
-- Do not normalize notation merely because another notation is more familiar.
-- Use `enumerate` for ordered lists; never type the numbering manually.
+- 定义、引理、命题、定理、推论、注、示例、习题、证明和解答，各自留在对应的语义环境中。
+- 保留假设与结论的区分。
+- 逐项检查否定、量词、比较符号、集合运算、指标、界和条件。
+- 行间公式的分组与对齐在表达推导或等价关系时予以保留。
+- 不要仅因为另一种记号更常见，就把记号规范化。
+- 有序列表用 `enumerate`；绝不手写编号。
 
-When the source seems mathematically wrong, record the exact location and the
-evidence. Preservation and correction are separate editorial choices.
+源文在数学上似乎有误时，记录确切位置和证据。保留与订正是两项彼此独立的编辑决定。
 
-## Prefer Project-Native LaTeX
+## 优先采用项目原生的 LaTeX
 
-- Reuse existing commands, theorem styles, bibliography tools, and reference
-  packages.
-- Define a new macro only when it removes meaningful repetition or encodes a
-  stable semantic choice.
-- Avoid global package or class changes for a local translation issue.
-- Keep generated files out of source directories when the project already has
-  a build directory convention.
+- 复用已有的命令、定理样式、文献工具和引用宏包。
+- 只有当新宏能消除实质重复或编码一项稳定的语义选择时，才定义它。
+- 不要为局部翻译问题做全局的宏包或文档类改动。
+- 项目已有构建目录约定时，把生成文件挡在源码目录之外。
 
-When the user explicitly selects the MathTranslations template, treat its
-supplied TeX as the project-native style. Do not replace its terminology,
-theorem, long-proof, exercise-answer, section, or hyperlink systems with a
-generic alternative merely for convenience.
+用户明确选用 MathTranslations 模板时，把它提供的 TeX 当作项目原生的样式。不要只图省事，就把它的术语、定理、长证明、习题答案、章节或超链接系统换成通用方案。
 
-## References And Numbering
+## 交叉引用与编号
 
-Every numbered object that is mentioned elsewhere should have a stable label.
-Use the reference command already established by the project, such as `\ref`,
-`\eqref`, `\autoref`, or `\cref`.
+每个在别处被提及的编号对象都应有稳定的标签。使用项目已有的引用命令，例如 `\ref`、`\eqref`、`\autoref` 或 `\cref`。
 
-Never translate a source phrase into hard-coded output such as:
+绝不把源文语句译成硬编码输出，例如：
 
 ```tex
 由定理 2.3 可知
 ```
 
-Prefer:
+改用：
 
 ```tex
 由定理~\ref{thm:main}可知
 ```
 
-Do not rename existing labels without updating all callers. Keep labels unique
-across included files.
+不要在未更新所有调用处的情况下重命名已有标签。被包含的各个文件之间，标签要保持唯一。
 
-## Citations
+## 参考文献
 
-- Preserve citation keys when importing source TeX.
-- Check that every cited key exists in a bibliography source or `\bibitem`.
-- Preserve page, theorem, chapter, and equation locators.
-- Do not infer a publication year, author spelling, DOI, or title from memory.
-- Distinguish a citation in the mathematical source from a translator's note.
+- 导入源 TeX 时保留引用键。
+- 检查每个被引用的键都存在于某个文献源或 `\bibitem` 中。
+- 保留页码、定理、章节和公式的定位符。
+- 不要凭记忆推断出版年份、作者拼写、DOI 或标题。
+- 区分数学源文中的文献引用与译者的说明。
 
-## Chinese Typesetting
+## 中文排版
 
-- Use natural Chinese punctuation in prose and mathematical punctuation that
-  matches the surrounding syntax.
-- Keep spaces, nonbreaking spaces, and line breaks intentional around references,
-  names, units, and inline mathematics.
-- Avoid raw Unicode mathematical lookalikes when a LaTeX command is intended.
-- Keep proper names, acronyms, and transliterations consistent with the project
-  glossary.
-- Follow the project's existing convention for theorem names, quotation marks,
-  emphasis, and parenthetical English.
+- 散文用自然的中文标点，数学标点与周围的句法相匹配。
+- 引用、人名、单位和行内数学周围的空格、不换行空格和换行都要有意为之。
+- 本意是 LaTeX 命令时，避免直接使用 Unicode 的数学形近字符。
+- 专有名词、缩略语和音译名与项目术语表保持一致。
+- 定理名称、引号、强调和括注英文遵循项目已有约定。
 
-The inspected MathTranslations profile has an unusual but explicit rule:
-Chinese punctuation is used inside prose, while sentence-final punctuation is
-an ASCII period `.` rather than `。`. Apply this only when that template is the
-selected presentation authority. The same profile requires display formulas in
-`align`, `aligned`, or `align*` environments (never multiple `\[ \]` blocks in
-a row), ordered lists in `enumerate`, and Chinese double quotes written with
-the TeX ligatures — two grave accents opening, two straight apostrophes
-closing — rather than Unicode curly quotes.
+检查过的 MathTranslations 模板有一条不常见但明确的规则：散文内部用中文标点，句末标点用 ASCII 句点 `.` 而不是 `。`。只有当该模板被选为呈现的权威来源时才这样处理。该模板还要求行间公式放在 `align`、`aligned` 或 `align*` 环境里（不要连续多个 `\[ \]` 块），有序列表用 `enumerate`，中文双引号用 TeX 连字写成——开头两个重音符，结尾两个直撇号——而不是 Unicode 弯引号。
 
-The same profile uses Song for prose and examples, Kai for first-introduction
-terms, Fang for most theorem-like bodies, and CMU Serif for English. Preserve
-those roles unless the supplied template version says otherwise.
+同一模板的散文和示例用宋体，首次出现的术语用楷体，多数定理类正文用仿宋，英文用 CMU Serif。除非所提供的模板版本另有说明，保留这些分工。
 
-## OCR And Transcription
+## OCR 与转写
 
-Treat OCR as a draft, not evidence. Check common confusions including:
+把 OCR 结果当作草稿，不当作证据。检查常见混淆，包括：
 
-- `0`, `O`, `o`, and `\circ`;
-- `1`, `l`, `I`, and `|`;
-- `v`, `\nu`, `u`, and `\upsilon`;
-- minus signs, hyphens, and long dashes;
-- superscripts, subscripts, primes, bars, hats, and tildes;
-- opening and closing delimiters;
-- `\in`, `\ni`, `\subset`, and `\subseteq`;
-- equation numbers mistaken for equation content.
+- `0`、`O`、`o` 与 `\circ`；
+- `1`、`l`、`I` 与 `|`；
+- `v`、`\nu`、`u` 与 `\upsilon`；
+- 减号、连字符与长破折号；
+- 上标、下标、撇号、竖线、帽号与波浪号；
+- 左定界符与右定界符；
+- `\in`、`\ni`、`\subset` 与 `\subseteq`；
+- 把公式编号误当成公式内容。
 
-For a formula recovered from an image, compare the compiled result visually
-with the source before accepting it.
+对从图像恢复的公式，先把编译结果与原图逐项目视比对，再接受。
 
-## Figures, Tables, And Assets
+## 图、表与素材
 
-Check that every `\includegraphics` target resolves with the project's extension
-and search-path rules. Do not redraw or replace mathematical diagrams unless
-the user requests it or the source asset cannot legally or technically be used.
-When the MathTranslations template is selected, follow its figure priority:
-re-render the figure region at 400 DPI from a clean vector source PDF with
-`pymupdf` and autocrop for clear figures, redraw simple figures with TikZ, and
-rebuild arrow-and-node diagrams with `tikz-cd`. `tools/figcrop.py` is an
-optional book-project helper. Use it only if that project already has it.
-This repository does not include it and does not need it. Do not invent a
-substitute. When recreating a
-diagram, compare geometry, labels, orientation, and semantic relationships,
-not just visual style. Load `skills/latex-array-diagram-audit/SKILL.md` when
-checking an existing diagram against the original page.
+检查每个 `\includegraphics` 目标都能按项目的扩展名和搜索路径规则找到。除非用户要求，或原素材在法律或技术上无法使用，不要重绘或替换数学图。选用 MathTranslations 模板时，遵循它的图件优先级：清晰的图件用 `pymupdf` 从干净的矢量源 PDF 以 400 DPI 重新渲染并自动裁剪，简单图件用 TikZ 重画，箭头与节点的图用 `tikz-cd` 重建。`tools/figcrop.py` 是书籍项目的可选辅助脚本。只有该项目已经有它时才用。本仓库不包含它，也不需要它。不要另造替代品。重建图件时，比对几何形状、标注、朝向和语义关系，而不只是视觉风格。把已有图件与原页核对时，加载 `skills/latex-array-diagram-audit/SKILL.md`。
 
-For arrow-and-node mathematical diagrams, use:
+箭头与节点的数学图使用：
 
 ```tex
 \[
@@ -131,62 +90,37 @@ C \arrow[r, "k"']                & D
 \]
 ```
 
-This requirement covers commutative diagrams, category diagrams, morphism
-diagrams, pullback and pushout squares, and similar structures. Preserve:
+该要求覆盖交换图、范畴图、态射图、拉回方块和推出方块，以及类似结构。保留：
 
-- node order and relative placement;
-- every arrow's source and target;
-- labels and their side of the arrow;
-- hooks, two-headed arrows, isomorphism marks, dashed arrows, bends, and
-  parallel arrows;
-- stated or visually implied commutativity.
+- 节点顺序和相对位置；
+- 每支箭头的起点与终点；
+- 标注及其所在的箭头一侧；
+- 钩、双箭头、同构标记、虚线箭头、折弯和平行箭头；
+- 明示或视觉暗示的交换性。
 
-Do not substitute a screenshot, OCR image, Mermaid diagram, or generic table
-for a diagram that `tikz-cd` can express. Use ordinary TikZ or a source image
-only when `tikz-cd` would lose essential geometry or visual meaning.
+不要用截图、OCR 图像、Mermaid 图或通用表格替代 `tikz-cd` 能表达的图。只有在 `tikz-cd` 会丢失关键几何或视觉含义时，才用普通 TikZ 或原始图像。
 
-## Compilation Discipline
+## 编译纪律
 
-Use the project's build command. A successful single engine invocation may not
-resolve bibliography, index, glossary, or cross-reference data, so run the full
-build sequence.
+使用项目自己的构建命令。单次成功调用某个引擎，未必能解决参考文献、索引、术语表或交叉引用的数据，因此要跑完整的构建序列。
 
-For the `mathtranslation.cls` template (ctexbook v3.x) the complete build is
-XeLaTeX, not pdfLaTeX:
+对 `mathtranslation.cls` 模板（ctexbook v3.x），完整构建是 XeLaTeX，不是 pdfLaTeX：
 
 ```text
 xelatex → xelatex → biber → xelatex → xelatex
 ```
 
-If the project writes a `.idx`, insert `texindy` immediately before the final
-`xelatex`, with `LC_ALL=C`, `LANG=C`, and `LC_CTYPE=C`. The first passes record
-labels and terminology entries, biber resolves the bibliography, and the later
-passes resolve page numbers, links, the table of contents, and the terminology
-table. Judge the last log. **After any change to the class or `main.tex`,
-delete the auxiliary files (`main.aux`, `main.toc`, `main.out`, `main.bbl`,
-`main.bcf`, `main.run.xml`) and rebuild clean** — a stale `.toc` from another
-template version can crash the first pass with an undefined control sequence
-such as `\InAppendixToctrue`.
+如果项目会写出 `.idx`，就插入 `texindy`，让它紧接在最后一次 `xelatex` 之前运行，并设置 `LC_ALL=C`、`LANG=C` 和 `LC_CTYPE=C`。前几遍记录标签和术语条目，biber 解析参考文献，后几遍解析页码、链接、目录和术语表。判定看最后一次日志。**改动文档类或 `main.tex` 之后，删除辅助文件（`main.aux`、`main.toc`、`main.out`、`main.bbl`、`main.bcf`、`main.run.xml`）并重新干净构建**——来自另一个模板版本的过期 `.toc` 会让第一遍编译因未定义的控制序列（如 `\InAppendixToctrue`）而崩溃。
 
-`tools/build.sh` is an optional book-project driver. Use
-`bash tools/build.sh full` only when the project already has it and it runs
-this sequence. This repository does not include that script and does not
-need it. Do not invent a substitute. The same definition is in
-[workflow.md](workflow.md), including
-`skills/mathtranslation-build-verify/scripts/build_and_check.py` as the
-fallback when `tools/build.sh` is absent. Load
-`skills/mathtranslation-build-verify/SKILL.md` for the log traps.
+`tools/build.sh` 是书籍项目的可选构建驱动脚本。只有当项目已经有它且它执行这一序列时，才用 `bash tools/build.sh full`。本仓库不包含该脚本，也不需要它。不要另造替代品。同一份定义在 [workflow.md](workflow.md) 里，其中包括 `skills/mathtranslation-build-verify/scripts/build_and_check.py`，作为缺少 `tools/build.sh` 时的回退方案。日志陷阱加载 `skills/mathtranslation-build-verify/SKILL.md`。
 
-Inspect logs for:
+检查日志中的：
 
-- LaTeX errors and undefined control sequences;
-- undefined or multiply defined references and citations;
-- missing files and fonts;
-- overfull or underfull boxes that affect readability;
-- rerun requests;
-- bibliography, index, and glossary failures.
+- LaTeX 错误和未定义的控制序列；
+- 未定义或重复定义的引用与文献引用；
+- 缺失的文件和字体；
+- 影响可读性的 overfull 或 underfull box；
+- 要求重跑的提示；
+- 参考文献、索引和术语表相关的失败。
 
-Compilation proves syntactic and toolchain consistency. It does not prove that
-the translation or mathematics is correct, and a clean build can still ship
-wrong displayed numbers — verify the rendered numbering (定理 X.Y, 定义 X.M.K,
-图 X.Y) by extracting text from the PDF.
+编译证明语法和工具链一致。它不证明翻译或数学内容正确，构建干净仍可能印出错误的编号——从 PDF 中提取文本，核验实际印出的编号（定理 X.Y、定义 X.M.K、图 X.Y）。

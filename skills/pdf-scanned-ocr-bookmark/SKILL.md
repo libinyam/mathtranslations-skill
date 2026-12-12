@@ -1,39 +1,39 @@
 ---
 name: pdf-scanned-ocr-bookmark
 description: >-
-  Add an invisible text layer to a scanned PDF with a command-line OCR engine,
-  then build bookmarks from that text. Use when get_text() is empty and the PDF
-  needs search and a table of contents. Foxit and Adobe OCR are GUI-only.
-  Windows WinRT OCR is not shipped here.
+  用命令行 OCR 引擎给扫描 PDF 加一层不可见文本层，
+  再用这层文本生成书签。当 get_text() 为空、而 PDF
+  需要检索和目录时使用。Foxit 和 Adobe 的 OCR 只能图形界面操作。
+  这里不附带 Windows WinRT OCR。
 agent_created: true
 ---
 
-# Scanned PDF, then bookmarks
+# 扫描 PDF，然后加书签
 
-If `page.get_text()` already returns text, do not OCR. Parse the text layer and follow `math-pdf-bookmark`.
+如果 `page.get_text()` 已经返回文本，就不要做 OCR。解析文本层，按 `math-pdf-bookmark` 执行。
 
-A book project may already have an OCR pipeline named `ocr_batch.py`, `winocr.ps1`, or a similar name. Use it only if that project already has it. This repository does not include those files and does not need them. Do not invent a substitute. Otherwise use a command-line engine already installed (RapidOCR is the one this method was written against). Foxit's OCR plugin and Acrobat's OCR have no scriptable batch.
+书籍项目可能已经有 OCR 流水线，名为 `ocr_batch.py`、`winocr.ps1` 或类似名字。只有该项目本来就有时才用它。本仓库不包含这些文件，也不需要它们。不要另造替代品。否则用本机已安装的命令行引擎（本方法以 RapidOCR 为准编写）。Foxit 的 OCR 插件和 Acrobat 的 OCR 没有可脚本化的批处理。
 
 ## OCR
 
-Render with PyMuPDF and recognise each page. Insert the text with `render_mode=3` (invisible) and a CJK font that exists on this machine. Write a sidecar (`===== PAGE n =====`) for the contents parse. Cache results and rerun only pages whose text is an error marker. Do not replace the original until the run reports no OCR errors.
+用 PyMuPDF 渲染并逐页识别。用 `render_mode=3`（不可见）写入文本，并选用本机存在的 CJK 字体。另写一个旁挂文件（`===== PAGE n =====`）供目录解析使用。缓存结果，只重跑文本为错误标记的页面。本次运行报告没有 OCR 错误之前，不要替换原文件。
 
-RapidOCR's defaults use every core. Set `intra_op_num_threads` explicitly (2 is a sane start) and `inter_op_num_threads` to 1, or several workers do not go faster.
+RapidOCR 的默认设置会占满所有核心。显式设置 `intra_op_num_threads`（2 是合理起点），`inter_op_num_threads` 设为 1，否则多个 worker 并不会更快。
 
-Match render DPI to the scan. `native_dpi = image_width / (page_width_pt / 72)`. Use 150 when `page_width/72*150 ≥ 1000`; otherwise clamp the native DPI to 200–300. A fixed 150 on a small page silently downsamples the scan.
+渲染 DPI 要与扫描件匹配。`native_dpi = image_width / (page_width_pt / 72)`。当 `page_width/72*150 ≥ 1000` 时用 150；否则把原生 DPI 限制在 200–300。小页面上固定用 150 会悄悄降低扫描分辨率。
 
-Windows OCR (`Windows.Media.Ocr`, language `zh-Hans-CN`) is an external fallback when a native ONNX runtime cannot load. It is not part of this repository, and this repository does not need it. If the book project already has a script that emits it, the useful record is one line per recognised line: `y`, `x0`, `x1`, `h`, `text`, in the PNG's pixels, with each line's words materialised before their rectangles are read. Do not invent that script.
+Windows OCR（`Windows.Media.Ocr`，语言 `zh-Hans-CN`）是本地 ONNX 运行时加载不了时的外部备选。它不属于本仓库，本仓库也不需要它。如果书籍项目已经有生成它的脚本，有用的记录形式是每个识别行一行：`y`、`x0`、`x1`、`h`、`text`，单位为 PNG 像素，且要先落实每行的词，再读它们的矩形。不要另造这个脚本。
 
-## Bookmarks
+## 书签
 
-Printed page to PDF page is `pdf − printed`, measured on body pages. Roman front matter does not follow that constant. Prefer the body heading for the page, and the contents list for title and order.
+印刷页到 PDF 页的换算是 `pdf − printed`，在正文页上实测。罗马数字前置部分不遵循这个常数。页码以正文标题为准，标题与顺序以目录列表为准。
 
-`set_toc` entries are `[level, title, page, top]`. `top` is a float: points from the top of the page. A dict is a dead destination (`page = -1`). Pixel `y` converts by `72/dpi` of the render that produced it.
+`set_toc` 的条目是 `[level, title, page, top]`。`top` 是浮点数：距页顶的点数。dict 是死目标（`page = -1`）。像素 `y` 按产生它的那次渲染用 `72/dpi` 换算。
 
-Contents rows are separate spans (number, title, page), clustered by y. Require at least two dot-leader characters. Reject a run that has neither a 目录/Contents banner nor page numbers on at least half its entries. When the contents has titles and no page numbers, search forward from the last page already resolved.
+目录行是彼此分离的 span（编号、标题、页码），按 y 聚类。要求至少两个点引导字符。若一段既没有目录/Contents 标题带，也没有至少一半条目带页码，就整段丢弃。目录只有标题没有页码时，从上一个已解析的页面往后找。
 
-Ignore lines in the top and bottom few percent of the page (running heads and folios). Do not search the contents pages themselves for a body heading.
+忽略页面顶部和底部几个百分点内的行（书眉和页码）。不要在目录页里搜索正文标题。
 
-## Check
+## 检查
 
-`get_toc()` has no out-of-range page, pages are monotonic, and a middle page has text. Copy the result over the original only after zero OCR errors, and never while a worker is still writing that file.
+`get_toc()` 没有越界页码，页码单调，中间页有文本。只有零 OCR 错误之后才把结果覆盖到原文件；有 worker 仍在写该文件时绝不能覆盖。

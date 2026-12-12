@@ -1,31 +1,32 @@
 ---
 name: math-pdf-bookmark
 description: >-
-  Add bookmarks that jump to a heading's vertical position, not the top of the
-  page, for a folder of math PDFs. Text-layer files are parsed from span
-  geometry. Scans need an invisible text layer first (see
-  pdf-scanned-ocr-bookmark). Use when someone asks to bookmark a folder of PDFs.
+  为一批数学 PDF 添加书签，跳到标题的垂直位置而不是页顶。
+  有文本层的文件按 span 几何解析。扫描件需要先加一层
+  不可见文本层（见 pdf-scanned-ocr-bookmark）。
+  当有人要求给一批 PDF 加书签时使用。
+agent_created: true
 ---
 
-# Bookmarks on existing PDFs
+# 给已有 PDF 加书签
 
-The destination is the heading's distance from the top of the page, in points. Follow the method below. A book project may already have a batch named `tlbmk.py`, `build_t1.py`, or a similar name. Use that batch only if the project already has it, and point every path at the folder you are processing. This repository does not include those files and does not need them. Do not invent a substitute.
+目标是标题距页顶的点数。按下面的方法做。书籍项目可能已经有批处理脚本，名为 `tlbmk.py`、`build_t1.py` 或类似名字。只有项目本来就有时才用它，并把所有路径指向你正在处理的目录。本仓库不包含这些文件，也不需要它们。不要另造替代品。
 
-## Rules
+## 规则
 
-1. The fourth field of `set_toc` is a number (points from the top of the page). A dict becomes a dead link.
-2. Drop an entry you cannot locate. Do not fall back to the previous page.
-3. Match titles by token overlap. Do not require an exact substring, and do not tokenize a string after deleting its spaces: English titles collapse into one token and the overlap is 0.
-4. Write bookmarks one PDF at a time. Keep OCR to two workers.
+1. `set_toc` 的第四个字段是数字（距页顶的点数）。dict 会变成死链接。
+2. 定位不到的条目直接丢弃。不要退回上一页。
+3. 按 token 重合度匹配标题。不要要求精确子串，也不要在删掉空格之后再分词：英文标题会缩成一个 token，重合度为 0。
+4. 一次只写一个 PDF 的书签。OCR 保持两个 worker。
 
-## Method
+## 方法
 
-Sample about 11 pages spread through the file, excluding the last two. A scan that has a metadata blurb only on the last page must not be classified as a text-layer PDF. If fewer than half the sampled pages have real text, it is a scan: add a text layer with `pdf-scanned-ocr-bookmark`, then continue.
+在文件各处抽样约 11 页，排除最后两页。只在最后一页有元数据简介的扫描件不能判为文本层 PDF。若抽样页中不到一半有真实文本，它就是扫描件：用 `pdf-scanned-ocr-bookmark` 加文本层，然后继续。
 
-On a text layer, rebuild each contents row from spans, not from lines. A row is usually three spans (number, title, page) clustered by y within about 3 pt. Drop running heads outside `[0.055H, 0.935H]`. Deduplicate a span repeated within 4 pt. A dot leader is at least two leader characters; a single dot is the dot in `1. Title`. A row of one span must not be indexed as if it had a page number.
+对有文本层的文件，每个目录行都要从 span 重建，而不是从行重建。一行通常是三个 span（编号、标题、页码），按 y 在约 3 pt 内聚类。丢弃落在 `[0.055H, 0.935H]` 之外的书眉。去掉 4 pt 内重复的 span。点引导至少要两个引导字符；单个点是 `1. Title` 里的那个点。只有一个 span 的行不得当作带页码来索引。
 
-Assign the level from the indent. Locate each title on the body page given by this book's printed-to-PDF offset, checked on a sample of pages. If the offset will not validate, search by token overlap (about 0.72) and stop after ten consecutive misses, so the next volume's contents is not attached to this file. Reject the whole bookmark set when the located entries collapse onto fewer than three pages.
+层级按缩进确定。用本书的印刷页到 PDF 页偏移定位每个标题所在的正文页，该偏移要在若干抽样页上核对。若偏移量验证不通过，改按 token 重合度（约 0.72）搜索，连续十次未命中就停止，以免把下一卷的目录挂到这个文件上。当定位到的条目集中在少于三页上时，整组书签作废。
 
-Verify: no destination past the last page, pages monotonic, and a spot check that the target page contains the heading. Report how many PDFs remain without bookmarks, and which of those are scans still missing a text layer. Do not claim full coverage.
+核验：没有指向末页之后的目标，页码单调，并抽查目标页确实含该标题。报告还有多少 PDF 没有书签，以及其中哪些是仍缺文本层的扫描件。不要声称全覆盖。
 
-Measure the page offset on this book. Do not reuse another folder's path or another book's offset.
+页码偏移要在本书上测。不要复用别的目录的路径或别的书的偏移。

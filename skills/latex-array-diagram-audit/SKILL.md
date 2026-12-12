@@ -1,6 +1,6 @@
 ---
 name: latex-array-diagram-audit
-description: Audit diagrams in a LaTeX math translation against the original PDF. Convert array diagrams to tikzcd, and check existing tikzcd blocks for arrow direction, row order, and missing zero rows. Use when diagrams were not drawn with tikzcd or arrows may be backwards.
+description: 对照原书 PDF 审计数学译稿中的图。把 array 图改成 tikzcd，并检查已有 tikzcd 块的箭头方向、行序和缺失的零行。当图没有用 tikzcd 绘制、或箭头方向可能反了时使用。
 agent_created: true
 ---
 

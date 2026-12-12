@@ -1,57 +1,57 @@
 ---
 name: latex-ocr-math-defect-audit
 description: >
-  Find mathematics an OCR layer mangled before it reached LaTeX, especially inside
-  footnotes, and repair it from the page image. Use when formulas look strange
-  even though the book compiles and every footnote is present: an integral stolen
-  into an exponent, a lost limit, a misplaced brace, a differential outside math,
-  or a whole word set in math.
+  找出在进入 LaTeX 之前就被 OCR 层弄坏的数学，尤其是脚注里的那些，并依据页面图像修复。
+  当公式看起来奇怪，而书籍能编译、脚注也都在册时使用：积分被塞进指数、
+  上下限丢失、花括号错位、
+  微分跑到数学模式之外，
+  或整个词被放进了数学模式。
 agent_created: true
 ---
 
-# OCR math
+# OCR 数学
 
-The page image is the authority. The OCR dump and `pdftotext` already contain the corruption. Presence of the footnote is `latex-footnote-fidelity-audit`; this skill is the math inside it.
+以页面图像为权威。OCR 输出和 `pdftotext` 里已经带着损坏。脚注是否在册是 `latex-footnote-fidelity-audit` 的事；本技能负责脚注里的数学。
 
-## Detectors
+## 检测项
 
-`scripts/mathaudit.py` scans inline and display math for the four classes. Aim for 0 findings, then confirm each hit on the image.
+`scripts/mathaudit.py` 扫描行内与行间数学中的这四类问题。目标是 0 命中，然后逐处在图像上确认。
 
-| Tag | Pattern | Fix |
+| 标记 | 模式 | 修法 |
 | --- | --- | --- |
-| `SUPINT` | `^` wrapping `\int`, `\sum`, `\oint`, `\iint`, `\prod` | Remove the superscript wrapper |
-| `LIMIT` | `\int` / `\sum` / `\oint` then a bare digit and a relation (`\int_0 <`) | Brace the set: `\int_{0<\varepsilon}` |
-| `SEMIBR` | `\}` immediately before `;` in math | Close the set at the end: `\{x \in X ; P\}` |
-| `ROMAND` | A closing `$` or `\]` then `d` plus one of `tsxyzruvwnm` | Move it inside as `\,dt` |
+| `SUPINT` | `^` 包住 `\int`、`\sum`、`\oint`、`\iint`、`\prod` | 去掉上标外壳 |
+| `LIMIT` | `\int` / `\sum` / `\oint` 后面跟一个裸数字和一个关系符（`\int_0 <`） | 给集合加花括号：`\int_{0<\varepsilon}` |
+| `SEMIBR` | 数学模式里 `\}` 紧挨在 `;` 前面 | 在末尾闭合集合：`\{x \in X ; P\}` |
+| `ROMAND` | 收尾的 `$` 或 `\]` 后面跟 `d` 加 `tsxyzruvwnm` 之一 | 挪进数学模式，写成 `\,dt` |
 
-Also: `$word$` of two or more letters (`$norm$` → `\textit{norm}`; `$f$` is normal). `Theorem` / `Corollary` / `Lemma` / `Inequality` / `Eq.` plus a literal number becomes `\ref` only when that label exists. `Section 3` stays literal.
+另外：两个及以上字母的 `$word$`（`$norm$` → `\textit{norm}`；`$f$` 正常）。`Theorem` / `Corollary` / `Lemma` / `Inequality` / `Eq.` 后面跟字面数字，只有在对应标签已经存在时才改成 `\ref`。`Section 3` 保持字面。
 
-A second pass is worth doing by hand. A book project may already have a scanner for these patterns (some call it `scan_ocr4.py`). Use that scanner only if the project already has it. This repository does not include it and does not need it. Do not invent a substitute.
+第二遍值得手工做。书籍项目里可能已经有针对这些模式的扫描器（有的项目叫 `scan_ocr4.py`）。只有在项目已经有的情况下才用它。本仓库不包含它，也不需要它。不要另写替代品。
 
-| Tag | Pattern |
+| 标记 | 模式 |
 | --- | --- |
-| `NOBRACE` | `^` or `_` before two or more letters (`e^irs`, `e^-ry`) |
-| `BAR_SWALLOW` | An odd count of `\|` in a `$...$` group, or `\big]` / `\big[` without its partner |
-| `SUB_COMMA` | `[a-z], *[<>]` (`x, > 0` for `x_1 > 0`) |
-| `EMPTYOP` | `\mathop{}`, `\mathopen{}`, `\mathord{}`, `\mathbin{}`, `\mathrel{}` |
-| `WORDSPLIT` | `$of f$`, or `Iff ` |
+| `NOBRACE` | 两个及以上字母前面有 `^` 或 `_`（`e^irs`、`e^-ry`） |
+| `BAR_SWALLOW` | `\|` 在一个 `$...$` 组里出现奇数次，或 `\big]` / `\big[` 缺配对 |
+| `SUB_COMMA` | `[a-z], *[<>]`（`x, > 0` 对应 `x_1 > 0`） |
+| `EMPTYOP` | `\mathop{}`、`\mathopen{}`、`\mathord{}`、`\mathbin{}`、`\mathrel{}` |
+| `WORDSPLIT` | `$of f$`，或 `Iff ` |
 | `TEXTGLUE` | `\text{for}k` |
-| `STARPOS` | `weak*` and `sgn*` may differ in the same book. Read the page; do not generalise |
+| `STARPOS` | 同一本书里 `weak*` 与 `sgn*` 可能不一样。看页面，不要一概而论 |
 
-Footnotes: `scripts/fnaudit.py` (dollar parity, `\left`/`\right`, braces, a display in a note, a word in math, a hard-coded number). `scripts/fndump.py` and `scripts/fnshow.py` print a note with its source line.
+脚注：`scripts/fnaudit.py`（美元符号配对、`\left`/`\right`、花括号、注释里的行间公式、数学模式里的词、硬编码的编号）。`scripts/fndump.py` 和 `scripts/fnshow.py` 打印一条脚注及其源码行。
 
-Without a dictionary, a hapax scan nominates typos: strip comments and math, keep words that occur once, report those at edit distance ≤ 1 from a word that occurs ≥ 20 times. The page still decides. A typo printed in the book stays.
+没有词典时，hapax 扫描可以提名疑似错字：去掉注释和数学，只留下只出现一次的词，报告其中与出现 ≥ 20 次的词编辑距离 ≤ 1 的那些。最终仍由页面定夺。已经印在书里的错字保持不动。
 
-Brace balance of an `aligned` row is per row (split on unescaped `\\`, ignore `\{` / `\}`), not per source line.
+`aligned` 一行的花括号平衡按行算（在未转义的 `\\` 处切分，忽略 `\{` / `\}`），不是按源码行算。
 
-## Fixes
+## 修法
 
-Edit by substring, one batch, each old string exactly once on its line. Apply bottom-up so line numbers hold. Keep the file's newline. A `$` group that opened on an earlier line reports that opening line; grep the literal to find the text.
+按子串编辑，一批一次，每处旧串在它那一行里只出现一次。自底向上应用，这样行号才对得上。保留该文件的换行。跨行开启的 `$` 组会报出开启它的那一行；grep 这个字面串来找到对应文本。
 
-False hits, do not "fix": `$dx = ...$` (the differential is inside math; exclude the word *do*); `y_0 > 0` unless the relation hangs on `\int` or `\sum`; a display in a footnote that the OCR dump also has as a display; `\left.` / `\right.` counted as ordinary `\left` / `\right`.
+误报，不要「修」：`$dx = ...$`（微分在数学模式内；排除词 *do*）；`y_0 > 0`，除非关系符挂在 `\int` 或 `\sum` 上；脚注里的行间公式，且 OCR 输出里它同样是行间公式；把 `\left.` / `\right.` 当成普通的 `\left` / `\right` 计数。
 
-Clear the math buffer when `$` opens and when it closes. Keep backslash commands in the buffer. A footnote is its own `$` context.
+`$` 开启时清空数学缓冲区，闭合时也清空。缓冲区里保留反斜杠命令。一条脚注就是它自己的 `$` 上下文。
 
-## Close
+## 收尾
 
-Scanners at 0. Last log: both `file.tex:line:` and `^!` are 0, undefined references 0, `\newlabel` count unchanged. Render the repaired spot next to the original page. Record the before/after pair in the project's notes so the next pass does not reintroduce it.
+扫描器全为 0。最后一次日志：`file.tex:line:` 和 `^!` 都是 0，未定义引用 0，`\newlabel` 数量不变。把修好的位置与原书那一页并排渲染出来。把改动前后的那一对记进项目笔记，免得下一遍又改回去。

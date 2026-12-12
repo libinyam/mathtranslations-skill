@@ -1,284 +1,194 @@
-# Translation Workflow
+# 翻译工作流
 
-Use this workflow for a new mathematical translation or a substantial new
-chapter. Adapt the granularity to the project instead of forcing every job into
-the same number of files or passes.
+新的数学翻译项目，或新增一个大章节，用这份工作流。按项目调整颗粒度，不要把每件活儿都塞进同样数量的文件和同样多的批次。
 
-## 1. Inventory Inputs
+## 1. 盘点输入
 
-Locate and classify:
+定位并分类：
 
-- the published source PDF;
-- editable TeX and bibliography sources;
-- figures, tables, diagrams, and external data;
-- custom classes, packages, fonts, and macros;
-- an existing Chinese translation or terminology list;
-- the build command and expected engine.
+- 出版 PDF 原书；
+- 可编辑的 TeX 与参考文献源文件；
+- 图、表、示意图和外部数据；
+- 自定义文档类、宏包、字体和宏；
+- 已有的中文译稿或术语表；
+- 构建命令和预期的引擎。
 
-Record gaps before translating. A source PDF without TeX may require careful
-transcription or OCR. TeX without the published PDF cannot support reliable
-visual comparison.
+翻译前先记录缺口。没有 TeX 的 PDF 原书可能要靠仔细转录或 OCR。只有 TeX、没有出版 PDF，则无法支撑可靠的可视比对。
 
-## 2. Choose Evidence Priority
+## 2. 确定证据优先级
 
-Use this default order for content when evidence conflicts:
+证据冲突时，内容按下面的默认顺序取：
 
-1. published source PDF for the visible mathematical work;
-2. source TeX for exact markup, labels, citation keys, and macro intent;
-3. errata or an authoritative later edition, when the user wants corrections;
-4. OCR, HTML, notes, or secondary copies as supporting evidence only.
+1. 出版 PDF 原书决定可见的数学内容；
+2. 源 TeX 决定确切标记、标签、引用键和宏的意图；
+3. 用户要求更正时，取勘误表或权威的后续版本；
+4. OCR、HTML、笔记或副本只作辅助证据。
 
-Do not merge editions silently. Record the edition, revision, or date used when
-it is known.
+不要默默合并不同版本。已知时记录所用的版本、修订号或日期。
 
-Presentation has a separate authority. If the user selects the
-MathTranslations template, its TeX governs layout, fonts, semantic environments,
-links, and terminology-index mechanics. Source content still governs what the
-translation says and how displayed objects are numbered.
+排版另有权威来源。用户选择 MathTranslations 模板时，它的 TeX 决定版面、字体、语义环境、链接和术语索引的机制。源内容仍然决定译文说什么，以及显示对象如何编号。
 
-## 3. Bootstrap Or Preserve The Project
+## 3. 新建项目或沿用现有项目
 
-For an existing project, first compile an unchanged baseline when feasible.
-Preserve local conventions unless they prevent a correct result.
+对已有项目，先在可能的情况下编译一份未改动的基线。除非本地约定妨碍正确结果，否则保留它们。
 
-For a new project:
+新项目：
 
-- review the current resources linked from
-  <https://mathtranslations.org/guide/>;
-- when using the MathTranslations template, read
-  [mathtranslations-template.md](mathtranslations-template.md), preserve an
-  untouched copy, and compile the unchanged template as a baseline;
-- if the user did not supply template files, copy the skill's bundled
-  `assets/mathtranslations-translation-template.tex` and `assets/logo.pdf`
-  for the ctexart template, or use the book project's `mathtranslation.cls`
-  plus `logo.pdf` for the ctexbook class (the class is not bundled here);
-- otherwise choose a Unicode-capable Chinese TeX setup appropriate to the
-  environment;
-- keep source assets and generated build artifacts separate;
-- establish a repeatable complete build, defined in the next section. For
-  `mathtranslation.cls` that is XeLaTeX, not pdfLaTeX. `tools/build.sh` is
-  optional: use it only when the book project already has it and it runs
-  that sequence. This repository does not include it and does not need it.
-  Do not invent a substitute;
-- create a minimal sample containing Chinese prose, formulas, theorem
-  environments, references, citations, and one figure before scaling up.
+- 查看 <https://mathtranslations.org/guide/> 上链接的当前资源；
+- 使用 MathTranslations 模板时，阅读
+  [mathtranslations-template.md](mathtranslations-template.md)，保留一份未改动的副本，
+  并把未改动的模板编译成基线；
+- 用户没有提供模板文件时，复制技能自带的
+  `assets/mathtranslations-translation-template.tex` 和 `assets/logo.pdf`
+  作为 ctexart 模板，或用书籍项目的 `mathtranslation.cls`
+  配合 `logo.pdf` 作为 ctexbook 类（该类文件不在本仓库内）；
+- 否则按环境选择支持 Unicode 的中文 TeX 配置；
+- 源素材与生成的构建产物分开存放；
+- 建立可重复的完整构建，定义见下一节。对
+  `mathtranslation.cls` 是 XeLaTeX，不是 pdfLaTeX。`tools/build.sh` 是
+  可选项：只有书籍项目已有它、且它执行的是那个序列时才用。本仓库不包含它，也不需要它。
+  不要另造替代品；
+- 先做一个最小样例，含中文散文、公式、定理环境、交叉引用、参考文献和一张图，再扩大规模。
 
-Do not vendor a remote terminology export without checking its license and
-version. The bundled MathTranslations template and logo are MIT-licensed;
-prefer a user-supplied newer template when available.
+不要在未核对许可证和版本的情况下把远程术语导出搬进仓库。随仓库附带的 MathTranslations 模板和标识采用 MIT 许可；有用户提供的更新版模板时优先用它。
 
-The recommended extraction path is source PDF to MinerU or another parser,
-then Markdown as a working draft, followed by translation and LaTeX reassembly.
-Extraction output never outranks the source PDF.
+推荐的抽取路径是：PDF 原书 → MinerU 或其他解析器，再以 Markdown 作为工作草稿，然后翻译并重新组装为 LaTeX。抽取结果的优先级永远低于 PDF 原书。
 
-## 4. Establish Terminology
+## 4. 建立术语
 
-Create a project glossary with at least:
+建立项目术语表，至少包含：
 
-| Source term | Preferred Chinese | Context or exception | Evidence |
+| 源术语 | 首选中文 | 语境或例外 | 依据 |
 |---|---|---|---|
-| compact | 紧 | topology; not everyday "compact" | current glossary/textbook |
+| compact | 紧 | 拓扑义；不是日常说法里的「compact」 | 现有术语表/教材 |
 
-Use the current MathTranslations terminology page as one reference, then check
-the field's established Chinese literature and the local context. The project
-glossary wins only for deliberate, documented choices.
+把当前的 MathTranslations 术语页面当作一份参考，再查该领域既有的中文文献和本地语境。只有经过深思、且有记录的取舍，术语表才优先。
 
-For a new or disputed term:
+新术语或有争议的术语：
 
-1. identify its mathematical field and exact sense;
-2. inspect nearby definitions and usage;
-3. compare established Chinese sources;
-4. choose one translation and record alternatives or exceptions;
-5. search the project for inconsistent variants.
+1. 确定它所属的数学分支和确切含义；
+2. 查邻近的定义和用法；
+3. 比对既有的中文来源；
+4. 选定一个译法，并记录其他译法或例外；
+5. 在项目里搜索不一致的变体。
 
-Keep symbols, transliterations, capitalization, and named constructions
-consistent. Do not translate a term mechanically when its meaning changes by
-context.
+符号、音译、大小写和专有构造保持一致。含义随语境变化时，不要机械地套用译名。
 
-With the MathTranslations template, encode the first formal occurrence with
-`\newterm{stable-key}{中文术语}{English term}` and write the Chinese term normally
-afterward. Reserve `\termcn` for emphasis that should not create an index row.
+使用 MathTranslations 模板时，第一次正式出现用
+`\newterm{stable-key}{中文术语}{English term}` 编码，之后正常写中文术语。`\termcn` 只留给不应生成索引条目的强调。
 
-## 5. Translate In Reviewable Units
+## 5. 按可审阅单元翻译
 
-Work by a coherent unit such as a section or subsection:
+以一个完整单元为单位推进，比如一节或一个小节：
 
-1. map headings, environments, labels, citations, figures, and footnotes;
-2. translate the prose while preserving all mathematical dependencies;
-3. compile the unit;
-4. compare it against the corresponding source pages;
-5. update the glossary and issue log;
-6. commit or checkpoint a clean state before moving on.
+1. 映射标题、环境、标签、参考文献、图和脚注；
+2. 翻译散文，同时保留全部数学依赖关系；
+3. 编译这个单元；
+4. 与对应的原书页面比对；
+5. 更新术语表和问题日志；
+6. 提交或存一个干净状态，再往下走。
 
-Keep units small enough that a missing paragraph, swapped equation, or broken
-reference can be localized quickly.
+单元要足够小，好让漏掉的段落、错位的公式或断掉的引用能很快定位。
 
-## 6. Handle Special Content
+## 6. 处理特殊内容
 
-### Definitions, Theorems, And Proofs
+### 定义、定理与证明
 
-Preserve environment type, numbering behavior, hypotheses, conclusions, and
-proof boundaries. Do not upgrade an informal claim into a theorem or fill an
-omitted argument.
+保留环境类型、编号行为、假设、结论和证明的边界。不要把非正式的论断升级成定理，也不要补写被省略的论证。
 
-### Equations
+### 公式
 
-Retain displayed versus inline status when it carries meaning. Preserve
-alignment, tags, cases, punctuation, and surrounding grammatical connections.
-Compare every symbol, subscript, superscript, delimiter, and quantifier. With
-the MathTranslations template, typeset display formulas in `align`, `aligned`,
-or `align*` environments and never place multiple `\[ \]` blocks side by side.
-Load `skills/latex-eq-numbering-audit/SKILL.md` when the numbers themselves
-must be checked against the original, and
-`skills/latex-display-layout-audit/SKILL.md` when the line breaks are wrong
-and the numbers must stay put. Load
-`skills/latex-ocr-math-defect-audit/SKILL.md` when a formula was copied from
-OCR and looks wrong; the page image is the authority, not the OCR dump.
+行间与行内的区别有含义时，要保留。保留对齐、标号、cases 环境、标点，以及与上下文语句的语法衔接。
+逐个核对符号、下标、上标、定界符和量词。使用 MathTranslations 模板时，行间公式排进
+`align`、`aligned` 或 `align*` 环境，绝不把多个 `\[ \]` 块并排放置。
+需要核对编号本身与原文是否一致时，加载 `skills/latex-eq-numbering-audit/SKILL.md`；换行有问题、而编号必须保持不变时，加载 `skills/latex-display-layout-audit/SKILL.md`。公式是从 OCR 抄来且看起来有错时，加载
+`skills/latex-ocr-math-defect-audit/SKILL.md`；此时以页面图像为准，不以 OCR 文本为准。
 
-### Figures And Tables
+### 图与表
 
-Follow the template's figure priority: when the source PDF is a clean vector
-PDF, re-render the figure region at 400 DPI with `pymupdf` and autocrop it as
-the preferred asset (perfect clarity, no raster blur); redraw simple figures
-with ordinary TikZ; rebuild arrow-and-node diagrams with `tikz-cd` (never
-screenshots of them). `tools/figcrop.py` and `tools/rewire_figures.py` are
-optional book-project helpers. Use them only if that project already has
-them: locate each `Fig. N.M` caption, crop to `images/fig/fig-X-Y.png`, and
-repoint `\includegraphics` (back up `chapters/` first). This repository does
-not include those scripts and does not need them. Do not invent a substitute.
-If they are absent, crop with `pymupdf` and repoint the graphics yourself.
-Translate captions and table text
-without changing data. Preserve labels and references. If an asset is missing,
-use an explicit placeholder and report it rather than inventing a replacement.
-Load `skills/latex-array-diagram-audit/SKILL.md` when an existing diagram may
-have the wrong arrows, rows, or an `array` that should be `tikzcd`.
+遵循模板的图优先级：当原书 PDF 是干净的矢量 PDF 时，用 `pymupdf` 以 400 DPI 重新渲染图区域并自动裁切，作为首选素材（清晰度完美，没有栅格模糊）；简单图形用普通 TikZ 重绘；箭头与节点组成的图用 `tikz-cd` 重建（绝不用截图）。`tools/figcrop.py` 和 `tools/rewire_figures.py` 是书籍项目的可选辅助脚本。只有该项目已有它们时才用：定位每个 `Fig. N.M` 图注，裁切到 `images/fig/fig-X-Y.png`，并重新指向 `\includegraphics`（先备份 `chapters/`）。本仓库不包含这些脚本，也不需要它们。不要另造替代品。若它们不存在，自己用 `pymupdf` 裁切并重设图片指向。翻译图注和表格文字时不要改动数据。保留标签和交叉引用。素材缺失时，用明确的占位并报告，不要自己编一个替代品。可能箭头、行序不对，或本该是 `array` 却应改成 `tikzcd` 的示意图，加载 `skills/latex-array-diagram-audit/SKILL.md`。
 
-Rebuild commutative diagrams, morphism diagrams, category diagrams, exact
-diagrammatic sequences, and pullback or pushout squares with `tikz-cd`. Match
-the source's node arrangement, arrow direction, arrow style, labels, and
-commutativity.
+用 `tikz-cd` 重建交换图、态射图、范畴图、精确图列，以及拉回图或推出图的正方形。匹配原图的节点排布、箭头方向、箭头样式、标签和交换性。
 
-Record every figure that cannot follow this priority, such as photographs or
-free-form illustrations that TikZ cannot faithfully express.
+记录每一幅无法遵循上述优先级的图，例如照片或 TikZ 无法忠实表达的自由图形。
 
-### Bibliography
+### 参考文献
 
-Preserve citation keys and bibliographic facts. Translate a title only when the
-project has a consistent policy. Do not fabricate metadata that cannot be
-verified.
+保留引用键和文献著录信息。只有项目有统一规定时才翻译标题。不得编造无法核实的元数据。
 
-### Front And Back Matter
+### 前后置内容
 
-Translate title pages, prefaces, appendices, indices, acknowledgements, and
-license notices according to project scope. Keep legal and attribution text
-faithful.
+按项目范围翻译书名页、前言、附录、索引、致谢和许可声明。法律文本和署名信息保持忠实。
 
-For the MathTranslations cover, replace all sample metadata: Chinese and
-English titles, author, edition, publisher, year, translator, model, and update
-date. Keep the `\Translator 翻译及重排` credit line directly below the
-publisher line. Keep the terminology index after the bibliography and all
-other content.
+MathTranslations 封面上，替换掉全部示例元数据：中文书名与英文书名、作者、版本、出版者、出版年、译者、模型和更新日期。`\Translator 翻译及重排` 这一署名行紧跟在出版者行下面。术语索引放在参考文献之后、所有其他内容之后。
 
-## 7. Track Uncertainty
+## 7. 记录不确定项
 
-Maintain a short issue log for:
+维护一份简短的问题日志，用于：
 
-- suspected source errors;
-- terminology disputes;
-- illegible or missing source content;
-- edition differences;
-- unresolved references or citations;
-- layout differences that may alter interpretation.
+- 疑似原书错误；
+- 术语争议；
+- 辨不清或缺失的原书内容；
+- 版本差异；
+- 尚未落实的交叉引用或参考文献；
+- 可能改变理解的版面差异。
 
-Separate observed facts from proposed fixes. This makes editorial decisions
-reviewable and prevents quiet drift from the source.
+把观察到的事实与建议的修法分开。这样编辑决定可以复核，也能防止悄悄偏离原书。
 
-## Complete build
+## 完整构建
 
-For a `mathtranslation.cls` project (ctexbook v3.x) a complete build is
-XeLaTeX, not pdfLaTeX:
+对 `mathtranslation.cls` 项目（ctexbook v3.x），完整构建是 XeLaTeX，不是 pdfLaTeX：
 
 ```text
 xelatex → xelatex → biber → xelatex → xelatex
 ```
 
-If the project writes a `.idx`, insert `texindy` immediately before the final
-`xelatex`, with `LC_ALL=C`, `LANG=C`, and `LC_CTYPE=C`:
+项目会写出 `.idx` 时，在最后一次 `xelatex` 之前立即插入 `texindy`，并带上 `LC_ALL=C`、`LANG=C` 和 `LC_CTYPE=C`：
 
 ```text
 xelatex → xelatex → biber → xelatex → texindy → xelatex
 ```
 
-Judge the last `xelatex` log. One `xelatex` pass, or `pdflatex`, is not a
-complete build. Skipping `texindy` when an `.idx` exists does not raise an
-error; LaTeX reuses the previous `.ind` and the index page numbers go stale.
+以最后一次 `xelatex` 的日志为准。只跑一遍 `xelatex`，或用 `pdflatex`，都不算完整构建。`.idx` 存在时跳过 `texindy` 不会报错；LaTeX 会复用上一次的 `.ind`，索引页码就过时了。
 
-After a class or `main.tex` change, delete stale `*.aux`, `*.toc`, `*.out`,
-`*.bbl`, `*.bcf`, `*.run.xml` (and a stale `*.ind` when the index will be
-regenerated) before the first pass.
+改动文档类或 `main.tex` 之后，第一遍编译前删掉过期的 `*.aux`、`*.toc`、`*.out`、`*.bbl`、`*.bcf`、`*.run.xml`（索引要重新生成时，还要删掉过期的 `*.ind`）。
 
-`tools/build.sh` is an optional book-project driver. If the project already
-has `bash tools/build.sh full` and it runs the sequence above, read it and
-use it. This repository does not include that script and does not need it.
-Do not invent a substitute. Otherwise run `xelatex`, `biber`, and `texindy`
-from `PATH`, or set `TEXLIVE_BIN` to the TeX Live `bin` directory.
-`skills/mathtranslation-build-verify/scripts/build_and_check.py` is the
-fallback when `tools/build.sh` is absent: it runs this sequence and
-summarizes the log. It does not replace a driver the project already has,
-and it does not ship `mathtranslation.cls`.
+`tools/build.sh` 是书籍项目的可选构建驱动脚本。项目里已经有 `bash tools/build.sh full`、且它执行的是上述序列时，就读它并用它。本仓库不包含这个脚本，也不需要它。不要另造替代品。否则从 `PATH` 调用 `xelatex`、`biber` 和 `texindy`，或把 `TEXLIVE_BIN` 设为 TeX Live 的 `bin` 目录。`tools/build.sh` 缺失时用
+`skills/mathtranslation-build-verify/scripts/build_and_check.py` 兜底：它跑这个序列并汇总日志。它不能替代项目已有的驱动脚本，也不附带 `mathtranslation.cls`。
 
-The same sequence is what the root `SKILL.md` and
-[review-checklist.md](review-checklist.md) mean by a complete build. Load
-`skills/mathtranslation-build-verify/SKILL.md` for the log traps (both error
-patterns, the `.ind` filename the log actually inputs, the non-ASCII
-`-output-directory` failure, the `texindy` locale).
+根 `SKILL.md` 和 [review-checklist.md](review-checklist.md) 所说的完整构建，就是同一个序列。加载
+`skills/mathtranslation-build-verify/SKILL.md` 查看日志陷阱（两种错误模式、日志实际读入的 `.ind` 文件名、非 ASCII 的 `-output-directory` 失败、`texindy` 的 locale）。
 
-## Printed folio and PDF page
+## 印刷页码与 PDF 页码
 
-Do not reuse another book's page offset.
+不要套用另一本书的页偏移。
 
-1. Open the PDF in PyMuPDF.
-2. On a body page, read the printed folio `F` from the running header or footer.
-3. Let `I` be that page's 0-based index. In the convention used by the
-   equation-number scripts, `folio = I - offset`, so `offset = I - F`.
-4. Repeat on a second body page. If the two offsets differ, the mapping is not
-   one constant (front matter, plates, blank pages). Build a table.
-5. Roman-numeral front matter does not follow the Arabic offset.
+1. 用 PyMuPDF 打开 PDF。
+2. 在一个正文页上，从页眉或页脚读出印刷页码 `F`。
+3. 设该页的 0-based 索引为 `I`。在公式编号脚本所用的约定里，`folio = I - offset`，所以 `offset = I - F`。
+4. 换另一个正文页重复。如果两个偏移不同，说明映射不是一个常数（前置部分、插页、空白页）。建一张表。
+5. 罗马数字编号的前置部分不适用阿拉伯数字的偏移。
 
-Worked measurements, not defaults: one scanned analysis book had `offset = 16`
-(index 322 showed folio 306). One algebra translation used printed page =
-PDF page − 18 for the translation and − 21 for the original. Measure again.
+实测值，不是默认值：某本扫描版分析书 `offset = 16`（索引 322 对应印刷页码 306）。某本代数译本对译文用印刷页码 = PDF 页码 − 18，对原书用 − 21。重新实测。
 
-## 8. Run the specialized audits
+## 8. 运行专项审计
 
-Before the handoff, load the skill that matches the defect. The table in the
-root `SKILL.md` is the map. In this workflow the usual order is:
+交付之前，加载与缺陷对应的技能。根 `SKILL.md` 里的表就是这张地图。在这份工作流里，惯常顺序是：
 
-1. `latex-translation-fidelity-audit` — missing sections and bare
-   cross-references, before prose polish.
-2. `latex-eq-numbering-audit` and, separately,
-   `latex-display-layout-audit` — numbers, then line breaks that must not
-   change numbers.
-3. `latex-array-diagram-audit` for diagrams; `latex-footnote-fidelity-audit`
-   then `latex-ocr-math-defect-audit` for OCR notes and the math inside them.
-4. `mathtranslation-hardref` for hard-coded references. Read which class the
-   project actually uses: current `mathtranslation.cls` is ctexbook v3.x, not
-   a ctexart wrapper.
-5. `latex-bookmark-anchor-audit` when a bookmark or TOC entry jumps wrong.
-   The `\phantomsection` order is part of that skill.
-6. `mathtranslation-build-verify` for the complete build and a look at the PDF.
-7. `mathtranslation-cls-v31-upgrade` only when migrating a v1.x / ctexart
-   template onto the v3.x class.
+1. `latex-translation-fidelity-audit`——缺节和裸露的交叉引用，在润色散文之前做。
+2. `latex-eq-numbering-audit`，以及单独进行的
+   `latex-display-layout-audit`——先编号，再处理不得改动编号的换行。
+3. 示意图用 `latex-array-diagram-audit`；OCR 注释及其中的数学内容，先用 `latex-footnote-fidelity-audit`，
+   再用 `latex-ocr-math-defect-audit`。
+4. 硬编码的引用用 `mathtranslation-hardref`。先读清项目实际用的是哪个类：当前的 `mathtranslation.cls` 是 ctexbook v3.x，
+   不是 ctexart 包装。
+5. 书签或目录条目跳错位置时用 `latex-bookmark-anchor-audit`。
+   `\phantomsection` 的顺序属于该技能的一部分。
+6. 完整构建和查看 PDF 用 `mathtranslation-build-verify`。
+7. 只有把 v1.x / ctexart 模板迁到 v3.x 类时才用 `mathtranslation-cls-v31-upgrade`。
 
-`math-pdf-bookmark` and `pdf-scanned-ocr-bookmark` apply to a folder of
-existing PDFs, not to compiling this translation. A batch or pipeline
-filename those skills name is an optional book-project tool: use it only if
-that project already has it. This repository does not include those files
-and does not need them. Do not invent a substitute.
+`math-pdf-bookmark` 和 `pdf-scanned-ocr-bookmark` 适用于一个存放已有 PDF 的目录，不适用于编译本译稿。那两个技能提到的批处理或流水线文件名是书籍项目的可选工具：只有该项目已有它时才用。本仓库不包含这些文件，也不需要它们。不要另造替代品。
 
-## 9. Deliver
+## 9. 交付
 
-A finished handoff should include the editable project, generated PDF when the
-toolchain permits, build instructions already present in the project, the
-project glossary, and a concise unresolved-issues list. Do not claim a complete
-PDF comparison when only source text or compilation logs were checked.
+完成的交付物应包含：可编辑的项目、工具链允许时生成的 PDF、项目里已有的构建说明、项目术语表，以及一份简明的未决问题清单。只核对了源文本或编译日志时，不要声称已完成完整的 PDF 比对。
