@@ -45,7 +45,7 @@ git clone https://github.com/libinyam/mathtranslations-skill.git
 
 **ctexbook 类（当前书籍项目）。** `mathtranslation.cls` v3.x 由书籍项目维护，不在本仓库内。封面、目录、参考文献和术语索引走类文件的 `\makecover`、`\makecontents`、`\makebibliography`、`\printterminology`。biblatex 由类加载，正文只写 `\addbibresource`。
 
-**ctexart 单文件模板（本仓库附带）。** `assets/mathtranslations-translation-template.tex` 与 `assets/logo.pdf` 经版权所有者授权，随本仓库以 MIT 许可分发。这是单文件 ctexart 模板，用于该模板本身的项目：复制这两份文件到项目里，不要改仓库中的原件。它不能代替 `mathtranslation.cls`。
+**ctexart 单文件模板（本仓库附带）。** `assets/mathtranslations-translation-template.tex` 经版权所有者授权，随本仓库以 MIT 许可分发。这是单文件 ctexart 模板，用于该模板本身的项目：复制这份文件到项目里，不要改仓库中的原件。它不能代替 `mathtranslation.cls`。默认封面不插入数译标识。
 
 ## 专项技能
 
@@ -80,6 +80,15 @@ python scripts/audit_latex.py path/to/project --profile mathtranslations --stric
 
 编译通过或脚本通过，并不表示数学内容已经正确。编号要从生成的 PDF 文本里抽查。
 
+## 仓库检查
+
+```bash
+python -m unittest discover -s tests
+python scripts/check_repo.py
+```
+
+CI 会跑审计测试和仓库约定检查：数译标识不得回到默认流程，技能文档引用的仓库路径必须存在，根 `SKILL.md` 与 `skills/` 目录必须一致。
+
 ## 许可
 
-仓库内容（含 `assets/mathtranslations-translation-template.tex` 与 `assets/logo.pdf`）采用 MIT License。授权记录见 `NOTICE.md`。在线术语和原书仍受其各自许可约束。
+仓库内容（含 `assets/mathtranslations-translation-template.tex`）采用 MIT License。授权记录见 `NOTICE.md`。在线术语和原书仍受其各自许可约束。

@@ -21,7 +21,7 @@ description: 把数学书籍、论文、讲义和已有 LaTeX 项目译成严谨
 - 新建项目时，先查当前的 MathTranslations 指南，再决定模板和术语来源。优先使用 <https://mathtranslations.org/guide/> 链接到的最新稳定资源，不要用仓库里过期的副本。
 - 给定 `mathtranslations-translation-template.zip` 或 `mathtranslations-translation-template.tex` 时，检查那个确切版本，不要凭记忆。旧名 `MathTranslations-Template.zip` 的压缩包是同一模板的早期版本。改造前先读 [references/mathtranslations-template.md](references/mathtranslations-template.md)。
 - 当前书籍项目用的 MathTranslations 模板是 `mathtranslation.cls` 类（ctexbook v3.x，不是 ctexart 的包装）。用户提供或指定它时，用它的公开接口（`\makecover`、`\frontmatter`、`\makecontents`、`\makebibliography`、`\printterminology`）和下文的完整构建。biblatex 由该类按 `BibStyle`/`BibFile` 选项加载，因此只写 `\addbibresource`，绝不写 `\usepackage{biblatex}`。单文件 ctexart 模板是下一条里的仓库附带文件，不是这个类。
-- 本仓库包含经授权的 ctexart 模板 `assets/mathtranslations-translation-template.tex` 和 `assets/logo.pdf`，不包含 `mathtranslation.cls`。用户想要 ctexbook 类又没提供时，向他要这个文件。不要自造类，也不要拿仓库附带的 ctexart 模板顶替。书籍项目可能已有可选辅助脚本，如 `tools/build.sh`、`tools/figcrop.py`、`tools/rewire_figures.py`；只有项目里本来就有才用。本仓库不需要这些文件，也不要另写替代品。单文件 ctexart 变体：把附带模板和 logo 复制进项目，仓库里的原件保持不动，改副本。
+- 本仓库包含经授权的 ctexart 模板 `assets/mathtranslations-translation-template.tex`，不包含 `mathtranslation.cls`。用户想要 ctexbook 类又没提供时，向他要这个文件。不要自造类，也不要拿仓库附带的 ctexart 模板顶替。书籍项目可能已有可选辅助脚本，如 `tools/build.sh`、`tools/figcrop.py`、`tools/rewire_figures.py`；只有项目里本来就有才用。本仓库不需要这些文件，也不要另写替代品。单文件 ctexart 变体：把附带模板复制进项目，仓库里的原件保持不动，改副本。默认不要往封面加数译标识。若用户项目已经自带封面图，保留该项目自己的文件。
 - 用户提供了更新的模板时，先把它的约定与仓库基线比对、记录有意义的改动，再优先使用该版本。
 - 翻译较长正文前，先建一份小型项目术语表。沿用已有的中文数学术语；命名的对象和符号在各章之间保持一致。
 - 开始新译、导入长篇原文，或决定工作如何分阶段时，读 [references/workflow.md](references/workflow.md)。
@@ -60,7 +60,7 @@ description: 把数学书籍、论文、讲义和已有 LaTeX 项目译成严谨
    xelatex → xelatex → biber → xelatex → texindy → xelatex
    ```
 
-   以最后一次 `xelatex` 的日志为准。跑一遍 `xelatex` 或用 `pdflatex` 都不是完整构建。改动类文件或 `main.tex` 后，第一次编译前删掉过期的 `*.aux`、`*.toc`、`*.out`、`*.bbl`、`*.bcf`、`*.run.xml`（索引会重新生成时还要删过期的 `*.ind`）。`tools/build.sh` 是书籍项目里的可选构建驱动脚本。项目里已经有 `bash tools/build.sh full` 且它执行的就是这个序列时，读过再用。本仓库不包含该脚本，也不需要它，不要另写替代品。否则从 `PATH` 调用 `xelatex`、`biber`、`texindy`，或把 `TEXLIVE_BIN` 设为 TeX Live 的 `bin` 目录。需要证明改动正确、而不只是没有报错时，加载 [skills/mathtranslation-build-verify/SKILL.md](skills/mathtranslation-build-verify/SKILL.md)。其中 `scripts/build_and_check.py` 是没有 `tools/build.sh` 时的备用方案，它执行的就是这个序列，不能取代项目已有的驱动脚本。
+   以最后一次 `xelatex` 的日志为准。跑一遍 `xelatex` 或用 `pdflatex` 都不是完整构建。改动类文件或 `main.tex` 后，第一次编译前删掉过期的 `*.aux`、`*.toc`、`*.out`、`*.bbl`、`*.bcf`、`*.run.xml`（索引会重新生成时还要删过期的 `*.ind`）。`tools/build.sh` 是书籍项目里的可选构建驱动脚本。项目里已经有 `bash tools/build.sh full` 且它执行的就是这个序列时，读过再用。本仓库不包含该脚本，也不需要它，不要另写替代品。否则从 `PATH` 调用 `xelatex`、`biber`、`texindy`，或把 `TEXLIVE_BIN` 设为 TeX Live 的 `bin` 目录。需要证明改动正确、而不只是没有报错时，加载 [skills/mathtranslation-build-verify/SKILL.md](skills/mathtranslation-build-verify/SKILL.md)。其中 `skills/mathtranslation-build-verify/scripts/build_and_check.py` 是没有 `tools/build.sh` 时的备用方案，它执行的就是这个序列，不能取代项目已有的驱动脚本。
 2. 逐节把生成的 PDF 与源 PDF 比对。在本书上测出印刷页 → PDF 页的偏移量（见 [references/workflow.md](references/workflow.md)），不要沿用别的书的常数。同时从 PDF 提取文本，核对*实际排出*的编号（项目改写了计数器时，期望 `定义 X.M.K`、`定理 X.Y`、`图 X.Y`）；构建干净也可能带着错编号发布。要求编号与原书逐条一致时，加载 `latex-eq-numbering-audit`。
 3. 分三遍单独做：中文与术语；数学与结构忠实度；编译与视觉版面。结构那一遍用 `latex-translation-fidelity-audit`。图、行间版面、脚注、OCR 数学、硬编码引用和书签锚点，在下表各有对应技能；加载与缺陷匹配的那一个，不要把它们并进同一次通读。
 4. 用 `scripts/audit_latex.py <project-or-tex-file>` 做确定性检查。基于 `mathtranslation.cls` 模板的项目加 `--profile mathtranslations`；希望警告也导致 CI 失败时加 `--strict`。

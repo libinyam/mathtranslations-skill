@@ -15,3 +15,7 @@ jobs:
           python-version: "3.12"
       - name: Run audit tests
         run: python -m unittest tests.test_audit_latex
+      - name: Run repository quality tests
+        run: python -m unittest tests.test_repo_quality
+      - name: Check repository conventions
+        run: python scripts/check_repo.py

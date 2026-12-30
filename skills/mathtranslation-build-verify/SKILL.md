@@ -46,7 +46,7 @@ LC_ALL=C LANG=C LC_CTYPE=C texindy -M texindy -I xelatex -C utf8 <job>.idx
 
 ## PDF
 
-渲染几页（封面、一个正文页、目录、末页），用 `pymupdf` 读文本。若当前模型无法查看 PNG，就说明这一点，改用 `get_text` 和字体名。检查 logo 是否解析出来、目录条目是否带编号、交叉引用是不是 `??`、术语索引有没有页码。
+渲染几页（封面、一个正文页、目录、末页），用 `pymupdf` 读文本。若当前模型无法查看 PNG，就说明这一点，改用 `get_text` 和字体名。检查目录条目是否带编号、交叉引用是不是 `??`、术语索引有没有页码。若项目封面本来就有图，确认该图能解析；不要为此补上数译标识。
 
 书签：带星号的标题加 `\addcontentsline` 会借用上一个锚点，除非 `\phantomsection` 位于标题**之后**。在 XeLaTeX 下，`bookmark` 宏包可能不再重写 `.out`；删掉 `.out`，重新构建，确认它恢复。`\printindex` 之前需要 `\cleardoublepage\phantomsection`。细节见 `latex-bookmark-anchor-audit`。用 `doc.get_toc()` 验证，不要只看 `main.out`。
 

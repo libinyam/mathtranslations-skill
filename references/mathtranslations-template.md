@@ -3,7 +3,7 @@
 用户提供或要求使用 MathTranslations 风格的 LaTeX 模板时，读这份参考。目前流传着两套相关模板，它们**不**互相通用：
 
 - **当前书籍路线：** `mathtranslation.cls` v3.x —— 基于 `ctexbook` 的文档类，带真正的 `\chapter`/`\section`/`\subsection` 层级、公开的封面/目录/参考文献接口，以及由文档类加载的 biblatex。该文档类由书籍项目维护，不在本仓库内。
-- **随仓库附带的 ctexart 模板：** `assets/mathtranslations-translation-template.tex` 和 `assets/logo.pdf`。这是授权的单文件模板（小节编号、`exercises` / `answers` / `longproof`、本地 `mybibliography`）。它留在本仓库里。项目用的就是这套模板时才用它；不要删除它，也不要把它当成文档类的替身。
+- **随仓库附带的 ctexart 模板：** `assets/mathtranslations-translation-template.tex`。这是授权的单文件模板（小节编号、`exercises` / `answers` / `longproof`、本地 `mybibliography`）。它留在本仓库里。项目用的就是这套模板时才用它；不要删除它，也不要把它当成文档类的替身。默认封面不插入数译标识。
 
 文档类文件由用户维护（正本放在用户的模板目录里），所以要检查*用户提供的* `mathtranslation.cls`，不要凭记忆推断。下面的说明基于 `mathtranslation.cls` v3.x 整理。
 
@@ -70,7 +70,7 @@
 
 ## 封面元数据
 
-通过 `\documentclass` 选项设置元数据（文档类定义了 `\BookTitleCN`、`\BookTitleEN`、`\OriginalAuthor`、`\OriginalEdition`、`\OriginalPublisher`、`\OriginalYear`、`\Translator`、`\ModelUsed`、`\TranslationDate`；也可以用 `\renewcommand` 改写它们）。封面标识由 `LogoFile` 选项指定（默认 `logo.pdf`，先在 `graphics/` 里找，再到项目根目录找）。封面先打印出版者行，紧随其后是 `\Translator\ 翻译及重排` 署名行。版权与来源信息要准确。
+通过 `\documentclass` 选项设置元数据（文档类定义了 `\BookTitleCN`、`\BookTitleEN`、`\OriginalAuthor`、`\OriginalEdition`、`\OriginalPublisher`、`\OriginalYear`、`\Translator`、`\ModelUsed`、`\TranslationDate`；也可以用 `\renewcommand` 改写它们）。本仓库不再分发数译标识，默认流程不要往封面加它。若书籍项目已经自带封面图，保留该项目自己的文件，不要改外部项目。封面先打印出版者行，紧随其后是 `\Translator\ 翻译及重排` 署名行。版权与来源信息要准确。
 
 ## 术语约定
 
@@ -150,7 +150,7 @@
 ## 落地步骤
 
 1. 保留一份用户提供的 `mathtranslation.cls` 原件副本，供对比。
-2. 没有提供文档类时，向用户要书籍项目的 `mathtranslation.cls`。单文件 ctexart 模板则复制 `assets/mathtranslations-translation-template.tex` 和 `assets/logo.pdf`。不要修改仓库里这些母版。项目特有的改动写在副本里、`main.tex` 里，或 `mycommand` 风格的前导文件里。
+2. 没有提供文档类时，向用户要书籍项目的 `mathtranslation.cls`。单文件 ctexart 模板则复制 `assets/mathtranslations-translation-template.tex`。不要修改仓库里这份母版。项目特有的改动写在副本里、`main.tex` 里，或 `mycommand` 风格的前导文件里。
 3. 原样编译项目一次，建立基线。
 4. 换掉全部封面元数据，保留 `\Translator 翻译及重排` 署名行。
 5. 导入原书结构；按上面的办法重映射计数器，与该版本对齐。
