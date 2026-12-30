@@ -38,13 +38,13 @@ OPTIONAL_DOC_NAMES = {
 }
 OPTIONAL_HINT_RE = re.compile(
     r"本仓库不包含|不在本仓库|书籍项目|只有该项目|只有项目|只有该项目已经|"
-    r"项目里已经有|项目里本来就有|项目已经有|不要另写|不要另造|"
+    r"项目里已经有|项目里本来就有|项目已经有|项目已经提供|不要另写|不要另造|"
     r"不需要它|可选"
 )
 MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 BACKTICK_RE = re.compile(r"`([^`]+)`")
 THIS_SKILL_SCRIPT_RE = re.compile(r"<this-skill>/(scripts/[A-Za-z0-9_./-]+)")
-SKILL_PATH_RE = re.compile(r"skills/([A-Za-z0-9._-]+)(?:/SKILL\.md)?")
+SKILL_PATH_RE = re.compile(r"(?<![A-Za-z0-9._/-])skills/([A-Za-z0-9._-]+)(?:/SKILL\.md)?")
 FRONTMATTER_NAME_RE = re.compile(r"(?m)^name:\s*(\S+)\s*$")
 LOGO_INCLUDE_RE = re.compile(
     r"\\includegraphics(?:\[[^\]]*\])?\s*\{[^}]*logo\.pdf[^}]*\}",
@@ -328,6 +328,7 @@ def check_referenced_paths(root: Path) -> list[str]:
     errors: list[str] = []
     docs = [root / "SKILL.md", root / "README.md"]
     docs.extend(iter_files(root / "references", (".md",)))
+    docs.extend(iter_files(root / "docs", (".md",)))
     docs.extend(path / "SKILL.md" for path in skill_dirs(root))
 
     seen: set[tuple[str, str]] = set()

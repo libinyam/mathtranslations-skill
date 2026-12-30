@@ -27,6 +27,9 @@ def copy_repo(destination: Path) -> None:
         "skills",
         "agents",
         "tests",
+        "docs",
+        "examples",
+        "requirements-optional.txt",
     ):
         source = ROOT / name
         target = destination / name
