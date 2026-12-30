@@ -326,7 +326,7 @@ def extract_doc_tokens(text: str) -> list[tuple[int, str, str]]:
 
 def check_referenced_paths(root: Path) -> list[str]:
     errors: list[str] = []
-    docs = [root / "SKILL.md", root / "README.md"]
+    docs = [root / "SKILL.md", root / "README.md", root / "README_EN.md"]
     docs.extend(iter_files(root / "references", (".md",)))
     docs.extend(iter_files(root / "docs", (".md",)))
     docs.extend(path / "SKILL.md" for path in skill_dirs(root))

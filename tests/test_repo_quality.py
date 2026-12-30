@@ -19,6 +19,7 @@ def copy_repo(destination: Path) -> None:
     for name in (
         "SKILL.md",
         "README.md",
+        "README_EN.md",
         "NOTICE.md",
         "LICENSE",
         "assets",
@@ -132,6 +133,24 @@ class RepoQualityTests(unittest.TestCase):
             errors = CHECK.check_repo(root)
             self.assertTrue(
                 any("references/missing-note.md" in item for item in errors)
+            )
+
+    def test_missing_english_readme_path_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            copy_repo(root)
+            readme_en = root / "README_EN.md"
+            readme_en.write_text(
+                readme_en.read_text(encoding="utf-8")
+                + "\nSee [references/missing-en-note.md](references/missing-en-note.md).\n",
+                encoding="utf-8",
+            )
+            errors = CHECK.check_repo(root)
+            self.assertTrue(
+                any(
+                    "README_EN.md" in item and "references/missing-en-note.md" in item
+                    for item in errors
+                )
             )
 
     def test_skill_directory_mismatch_is_rejected(self) -> None:
