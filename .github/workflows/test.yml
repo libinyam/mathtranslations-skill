@@ -17,5 +17,7 @@ jobs:
         run: python -m unittest tests.test_audit_latex
       - name: Run repository quality tests
         run: python -m unittest tests.test_repo_quality
+      - name: Run build driver tests
+        run: python -m unittest tests.test_build_and_check
       - name: Check repository conventions
         run: python scripts/check_repo.py
