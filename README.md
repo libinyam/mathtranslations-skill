@@ -2,7 +2,7 @@
 
 中文 | [English](README_EN.md)
 
-一个平台无关、面向严谨中文数学翻译的 Agent Skill。它把书籍、论文、讲义或已有 LaTeX 项目译成可编译、可对照原文、可继续维护的中文 LaTeX，也用于复核和修复现有译稿。任何能阅读 Markdown、访问项目文件并运行必要命令的 Agent 都可以使用。工作流整理自 [MathTranslations 数学翻译指南](https://mathtranslations.org/guide/)。
+数译官方的 Agent Skill，平台无关，面向严谨中文数学翻译。它把书籍、论文、讲义或已有 LaTeX 项目译成可编译、可对照原文、可继续维护的中文 LaTeX，也用于复核和修复现有译稿。任何能阅读 Markdown、访问项目文件并运行必要命令的 Agent 都可以使用。工作流来自 [MathTranslations 数学翻译指南](https://mathtranslations.org/guide/)。
 
 可复现示例：[examples/kernel-universal-property](examples/kernel-universal-property/README.md)。下图左侧是英文源 PDF 第 1 页，右侧是中文译稿正文页。自动检查不能替代数学审校。
 

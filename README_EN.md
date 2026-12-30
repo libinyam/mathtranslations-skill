@@ -4,9 +4,9 @@
 
 [![tests](https://github.com/libinyam/mathtranslations-skill/actions/workflows/test.yml/badge.svg)](https://github.com/libinyam/mathtranslations-skill/actions/workflows/test.yml)
 
-An agent skill for faithful, compilable and auditable Chinese mathematical LaTeX.
+The official MathTranslations agent skill for faithful, compilable and auditable Chinese mathematical LaTeX.
 
-English→Chinese translation, review, build, and verification for books, papers, notes, and existing LaTeX. Formulas, theorems, numbering, cross-references, and commutative diagrams stay in maintainable source. Workflow adapted from the [MathTranslations guide](https://mathtranslations.org/guide/). Independent project; not an official MathTranslations release.
+English→Chinese translation, review, build, and verification for books, papers, notes, and existing LaTeX. Formulas, theorems, numbering, cross-references, and commutative diagrams stay in maintainable source. Workflow from the [MathTranslations guide](https://mathtranslations.org/guide/).
 
 Runnable demo: [examples/kernel-universal-property](examples/kernel-universal-property/README.md). Left: English source PDF, page 1. Right: Chinese translation body page. Automated checks do not replace human math review.
 
@@ -54,4 +54,4 @@ Core scripts need Python 3.10+. CI uses 3.12. Compiling Chinese output needs XeL
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE). The bundled template [`assets/mathtranslations-translation-template.tex`](assets/mathtranslations-translation-template.tex) is included under MIT with the copyright holder's authorization; see [`NOTICE.md`](NOTICE.md). MathTranslations is not affiliated with this repository. A clean compile or a passing audit does not mean the mathematics is correct.
+MIT. See [`LICENSE`](LICENSE). The bundled template [`assets/mathtranslations-translation-template.tex`](assets/mathtranslations-translation-template.tex) is included under MIT with the copyright holder's authorization; see [`NOTICE.md`](NOTICE.md). A clean compile or a passing audit does not mean the mathematics is correct.
