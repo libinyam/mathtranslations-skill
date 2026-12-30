@@ -29,6 +29,8 @@ LC_ALL=C LANG=C LC_CTYPE=C texindy -M texindy -I xelatex -C utf8 <job>.idx
 
 省略 `biber`（当没有 `.bcf` 时），省略 `texindy`（当没有 `.idx` 时）。以**最后一次** `xelatex` 为准。保留 `-file-line-error`。项目路径含非 ASCII 字符时不要传 `-output-directory`（会报 `I can't write on file main.log`）；把工作目录设成项目目录再构建。
 
+`build_and_check.py` 把判定打印到标准输出，并写入 `_build_report.txt`。只有同时满足下面全部条件时，才给出 `CLEAN` 并以 0 退出：每一次实际执行的 `xelatex`、`biber`、`texindy` 返回码都是 0；本次构建写出了最终的 `<job>.log` 和 `<job>.pdf`；最后一次日志里的问题计数全是 0。某一步非零退出时，输出会写明步骤名和退出码。最终日志或 PDF 缺失，或时间戳早于本次构建，都判失败，不能拿旧文件当成功证据。中间几遍 `xelatex` 里常见的引用未解析是警告，XeLaTeX 仍以 0 退出，不当成步骤失败；`-interaction=nonstopmode` 遇到真正的错误仍会返回非零。
+
 `imakeidx` 提示再跑一次 xelatex 是时间戳噪声：每一遍都会重写 `.idx`。对 `.idx` 求哈希，重跑 `texindy`，对 `.ind` 求哈希。`.ind` 哈希不变说明索引已经一致。
 
 `.ind` 的文件名必须是日志里输入的那个（`(./main-main.ind`，即 `imakeidx` 下的默认索引）。写到别的名字的文件永远不会被读，印出来的索引一直是旧的。
