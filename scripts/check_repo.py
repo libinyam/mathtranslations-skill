@@ -12,6 +12,7 @@ from pathlib import Path
 SKIP_DIR_NAMES = {".git", "__pycache__", ".venv", "venv"}
 BOOK_PROJECT_FILES = (
     "mathtranslation.cls",
+    "mathtranslations-translation-template.cls",
     "tools/build.sh",
     "tools/figcrop.py",
     "tools/rewire_figures.py",
@@ -51,8 +52,18 @@ LOGO_INCLUDE_RE = re.compile(
 )
 LOGO_COPY_RE = re.compile(
     r"(复制|拷贝|copy).{0,24}logo|logo.{0,24}(复制|拷贝|copy)|"
-    r"配合\s*`?logo\.pdf`?|检查\s*logo|LogoFile",
+    r"配合\s*`?logo\.pdf`?|检查\s*logo|LogoFile|"
+    r"封面图标|graphics/logo",
     re.IGNORECASE,
+)
+KEEP_PROJECT_COVER_RE = re.compile(
+    r"自带封面图|保留该项目自己的文件|保留项目自己的封面|已经自带封面"
+)
+OFFICIAL_LOGO_POLICY = "不要把官方模板里的数译标识复制进项目"
+OFFICIAL_LOGO_POLICY_FILES = (
+    "SKILL.md",
+    "references/workflow.md",
+    "references/mathtranslations-template.md",
 )
 PATH_TOKEN_RE = re.compile(
     r"^(?:<this-skill>/)?"
@@ -204,6 +215,20 @@ def check_logo_absent(root: Path) -> list[str]:
             errors.append(f"{relative}: 文档不得再要求使用 logo.pdf")
         if path.suffix.lower() == ".md" and LOGO_COPY_RE.search(text):
             errors.append(f"{relative}: 文档不得再要求复制或检查数译 logo")
+        if path.suffix.lower() == ".md" and KEEP_PROJECT_COVER_RE.search(text):
+            errors.append(
+                f"{relative}: 不得把官方模板自带的数译标识当成可保留的项目封面图"
+            )
+
+    for relative in OFFICIAL_LOGO_POLICY_FILES:
+        path = root / relative
+        if not path.is_file():
+            errors.append(f"缺少 {relative}")
+            continue
+        if OFFICIAL_LOGO_POLICY not in read_text(path):
+            errors.append(
+                f"{relative}: 必须写明默认新建译本时不要把官方模板里的数译标识复制进项目"
+            )
     return errors
 
 

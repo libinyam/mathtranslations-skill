@@ -34,15 +34,17 @@
 
 新项目：
 
-- 查看 <https://mathtranslations.org/guide/> 上链接的当前资源；
+- 查看 <https://mathtranslations.org/guide/> 上链接的当前资源。采用其中的最新官方模板时，先检查压缩包。默认新建译本时，不要把官方模板里的数译标识复制进项目；
 - 使用 MathTranslations 模板时，阅读
   [mathtranslations-template.md](mathtranslations-template.md)，保留一份未改动的副本，
   并把未改动的模板编译成基线；
 - 用户没有提供模板文件时，复制技能自带的
   `assets/mathtranslations-translation-template.tex`
   作为 ctexart 模板，或用书籍项目的 `mathtranslation.cls`
-  作为 ctexbook 类（该类文件不在本仓库内）。默认不要往封面加数译标识；
-  若项目已经自带封面图，保留该项目自己的文件；
+  作为 ctexbook 类（该类文件不在本仓库内），或按指南采用最新官方模板。
+  默认不要往封面加数译标识。官方模板若自带该标识，只改项目副本，去掉或关掉封面图；
+  不要改官方压缩包，也不要把官方类文件收进本仓库。
+  数译标识不算可保留的项目封面图。只有用户明确要求保留某个非数译封面图时，才保留那一张；
 - 否则按环境选择支持 Unicode 的中文 TeX 配置；
 - 源素材与生成的构建产物分开存放；
 - 建立可重复的完整构建，定义见下一节。对

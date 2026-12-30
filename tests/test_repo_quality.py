@@ -74,6 +74,48 @@ class RepoQualityTests(unittest.TestCase):
             errors = CHECK.check_repo(root)
             self.assertTrue(any("logo.pdf" in item for item in errors))
 
+    def test_docs_copying_official_template_logo_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            copy_repo(root)
+            skill = root / "SKILL.md"
+            skill.write_text(
+                skill.read_text(encoding="utf-8")
+                + "\n开始排版时把官方模板里的封面图标自动复制进项目。\n",
+                encoding="utf-8",
+            )
+            errors = CHECK.check_repo(root)
+            self.assertTrue(
+                any("复制或检查数译 logo" in item for item in errors)
+            )
+
+    def test_docs_keeping_bundled_cover_logo_are_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            copy_repo(root)
+            workflow = root / "references" / "workflow.md"
+            workflow.write_text(
+                workflow.read_text(encoding="utf-8")
+                + "\n若项目已经自带封面图，保留该项目自己的文件。\n",
+                encoding="utf-8",
+            )
+            errors = CHECK.check_repo(root)
+            self.assertTrue(any("可保留的项目封面图" in item for item in errors))
+
+    def test_missing_official_logo_policy_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            copy_repo(root)
+            skill = root / "SKILL.md"
+            skill.write_text(
+                skill.read_text(encoding="utf-8").replace(
+                    CHECK.OFFICIAL_LOGO_POLICY, "优先使用指南上的最新模板"
+                ),
+                encoding="utf-8",
+            )
+            errors = CHECK.check_repo(root)
+            self.assertTrue(any("官方模板里的数译标识" in item for item in errors))
+
     def test_missing_reference_path_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

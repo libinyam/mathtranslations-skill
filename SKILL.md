@@ -18,11 +18,11 @@ description: 把数学书籍、论文、讲义和已有 LaTeX 项目译成严谨
 ## 准备项目
 
 - 保留已有项目的文档类、宏包、文件结构、标签、引用键、宏和构建系统，除非确有必要改动，或用户明确选择 MathTranslations 模板。
-- 新建项目时，先查当前的 MathTranslations 指南，再决定模板和术语来源。优先使用 <https://mathtranslations.org/guide/> 链接到的最新稳定资源，不要用仓库里过期的副本。
-- 给定 `mathtranslations-translation-template.zip` 或 `mathtranslations-translation-template.tex` 时，检查那个确切版本，不要凭记忆。旧名 `MathTranslations-Template.zip` 的压缩包是同一模板的早期版本。改造前先读 [references/mathtranslations-template.md](references/mathtranslations-template.md)。
+- 新建项目时，先查当前的 MathTranslations 指南，再决定模板和术语来源。排版约定优先对照 <https://mathtranslations.org/guide/> 链接到的最新稳定模板，不要凭仓库里过期副本的记忆。默认新建译本时，不要把官方模板里的数译标识复制进项目，也不要把它排进封面。
+- 给定 `mathtranslations-translation-template.zip`、官方类文件或 `mathtranslations-translation-template.tex` 时，检查那个确切版本，不要凭记忆。旧名 `MathTranslations-Template.zip` 的压缩包是同一模板的早期版本。改造前先读 [references/mathtranslations-template.md](references/mathtranslations-template.md)。若该版本封面写死了数译标识，或缺少该图会编译失败，只改项目里的模板副本：去掉或关掉这处封面图。不要改仓库外的官方压缩包，也不要把官方类文件收进本仓库。
 - 当前书籍项目用的 MathTranslations 模板是 `mathtranslation.cls` 类（ctexbook v3.x，不是 ctexart 的包装）。用户提供或指定它时，用它的公开接口（`\makecover`、`\frontmatter`、`\makecontents`、`\makebibliography`、`\printterminology`）和下文的完整构建。biblatex 由该类按 `BibStyle`/`BibFile` 选项加载，因此只写 `\addbibresource`，绝不写 `\usepackage{biblatex}`。单文件 ctexart 模板是下一条里的仓库附带文件，不是这个类。
-- 本仓库包含经授权的 ctexart 模板 `assets/mathtranslations-translation-template.tex`，不包含 `mathtranslation.cls`。用户想要 ctexbook 类又没提供时，向他要这个文件。不要自造类，也不要拿仓库附带的 ctexart 模板顶替。书籍项目可能已有可选辅助脚本，如 `tools/build.sh`、`tools/figcrop.py`、`tools/rewire_figures.py`；只有项目里本来就有才用。本仓库不需要这些文件，也不要另写替代品。单文件 ctexart 变体：把附带模板复制进项目，仓库里的原件保持不动，改副本。默认不要往封面加数译标识。若用户项目已经自带封面图，保留该项目自己的文件。
-- 用户提供了更新的模板时，先把它的约定与仓库基线比对、记录有意义的改动，再优先使用该版本。
+- 本仓库包含经授权的 ctexart 模板 `assets/mathtranslations-translation-template.tex`，不包含 `mathtranslation.cls`。用户想要 ctexbook 类又没提供时，向他要这个文件。不要自造类，也不要拿仓库附带的 ctexart 模板顶替。书籍项目可能已有可选辅助脚本，如 `tools/build.sh`、`tools/figcrop.py`、`tools/rewire_figures.py`；只有项目里本来就有才用。本仓库不需要这些文件，也不要另写替代品。单文件 ctexart 变体：把附带模板复制进项目，仓库里的原件保持不动，改副本。默认不要往封面加数译标识。数译标识本身不算可保留的项目封面图。只有用户明确要求保留某个非数译封面图时，才保留那一张。
+- 用户提供了更新的模板时，先把它的约定与仓库基线比对、记录有意义的改动，再优先使用该版本。采用该版本时仍不要把其中的数译标识复制进项目。
 - 翻译较长正文前，先建一份小型项目术语表。沿用已有的中文数学术语；命名的对象和符号在各章之间保持一致。
 - 开始新译、导入长篇原文，或决定工作如何分阶段时，读 [references/workflow.md](references/workflow.md)。
 
