@@ -13,7 +13,8 @@ scripts. It does not include a copy of the site's live terminology database.
 
 Book projects use `mathtranslation.cls` v3.x (ctexbook). That class is
 maintained with the book and is not part of this repository. The repository
-does include the authorized single-file ctexart template and its logo.
+does include the authorized single-file ctexart template. The MathTranslations
+logo is no longer distributed with this repository.
 
 The template profile was derived by inspecting the user-supplied archive
 `MathTranslations-Template.c9598d4a8d56.zip` on 2026-08-22. Its SHA-256 was
@@ -32,7 +33,8 @@ and re-inspected on 2026-08-23 (SHA-256
 updated `assets/mathtranslations-translation-template.tex` derives from that
 authorized archive under the same MIT-License authorization, and the earlier
 `MathTranslations-Template.*` name refers to previous releases of the same
-template. `assets/logo.pdf` is the same authorized logo.
+template. The logo was previously distributed as `assets/logo.pdf` under the
+same authorization; it is no longer included in this repository.
 
 MathTranslations and its website are not affiliated with or responsible for
 this repository.

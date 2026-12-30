@@ -46,7 +46,7 @@
 - [ ] `biblatex` 只由文档类加载——`main.tex` 里没有手写的 `\usepackage{biblatex}`（会造成选项冲突）。
 - [ ] MathTranslations 的长证明链接与环境一一配对。
 - [ ] MathTranslations 的习题和答案前缀保持源文顺序，并能跳转到对应的目标。
-- [ ] 封面元信息里不再有示例标题、作者、译者、模型、版本或日期值，且 `\Translator 翻译及重排` 署名行紧接在出版者行下方。
+- [ ] 封面默认不插入数译标识。封面元信息里不再有示例标题、作者、译者、模型、版本或日期值，且 `\Translator 翻译及重排` 署名行紧接在出版者行下方。
 - [ ] `\makecover`、`\makecontents`、`\makebibliography` 和 `\printterminology` 各自按要求调用；`\printterminology` 是文档的最后内容。
 
 ## 完成记录
