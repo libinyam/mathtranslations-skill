@@ -18,18 +18,75 @@
 
 ## 安装与调用
 
+根技能名是 `mathtranslations`，入口是仓库根目录的 `SKILL.md`。其他 Agent 只要能读 Markdown、访问项目文件并运行命令，直接阅读这份 `SKILL.md` 即可，不必先注册技能。
+
+只 clone 到普通工作目录，不会让 Codex 或 Claude Code 自动发现本技能。要把**整个仓库**放到该客户端的技能目录，目录里必须能看到根 `SKILL.md`。下面的路径和调用方式来自官方文档；本次 smoke test **没有**在 Codex CLI 或 Claude Code 里实测发现与调用。
+
+**Codex CLI / IDE。** 当前文档写的用户目录是 `~/.agents/skills`，项目目录是从当前工作目录向上直到仓库根的 `.agents/skills`。旧路径 `~/.codex/skills`（以及设置了 `CODEX_HOME` 时的 `$CODEX_HOME/skills`）是早期名称；OpenAI 文档现推荐 `~/.agents/skills`。
+
 ```bash
-git clone https://github.com/libinyam/mathtranslations-skill.git
+git clone https://github.com/libinyam/mathtranslations-skill.git ~/.agents/skills/mathtranslations
 ```
 
-把仓库放到该 Agent 的 skills、rules 或 instructions 目录，或在任务里要求它先阅读 `SKILL.md`。
+在 Codex 里用 `$mathtranslations` 点名，或用 `/skills` 选出该技能。项目内使用时，把同一仓库放到该项目的 `.agents/skills/mathtranslations`。
+
+**Claude Code。** 个人技能放在 `~/.claude/skills/<skill-name>/SKILL.md`，项目技能放在 `.claude/skills/<skill-name>/SKILL.md`。官方文档按这一层目录发现技能。
+
+```bash
+git clone https://github.com/libinyam/mathtranslations-skill.git ~/.claude/skills/mathtranslations
+```
+
+调用 `/mathtranslations`。项目内使用时，放到 `.claude/skills/mathtranslations`。个人目录里的技能不会进入 Cowork 或云端会话。
+
+**嵌套的 12 个专项技能。** 它们各自在 `skills/` 下的子目录里，入口是该目录的 `SKILL.md`，由根技能在对应任务里要求阅读。不要假定所有客户端都会把这 12 个目录自动登记成独立技能。
+
+- Claude Code 官方布局只认技能根下的一层 `<skill-name>/SKILL.md`。把整个仓库放进 `~/.claude/skills/mathtranslations` 时，按文档能对上的是根技能；`skills/` 里更深的 `SKILL.md` 不在这一层。
+- Codex 官方安装说明没有写会把仓库内 `skills/` 下的专项技能登记成 12 个独立技能。当前 Codex 源码对用户/仓库技能根做有限深度的递归扫描，某些版本可能会额外列出这些嵌套文件。这不是官方安装文档保证的行为，本次也没有实测。
+- 若要单独调用某个专项技能，把它的目录再放到客户端技能根下，或直接让 Agent 阅读该专项技能自己的 `SKILL.md`。
 
 ```text
 使用 $mathtranslations 把这篇数学论文翻译成中文 LaTeX，并编译校对。
 交换图、态射图和适合节点箭头表达的数学图用 tikzcd 重绘，不用截图代替。
 ```
 
-不支持 `$skill` 语法时，改为要求 Agent 先阅读 `SKILL.md` 并按其中的工作流执行。审校已有译本时，同时提供原书 PDF 和译稿项目。
+Claude Code 把上面的 `$mathtranslations` 换成 `/mathtranslations`。不支持技能点名时，改为要求 Agent 先阅读 `SKILL.md` 并按其中的工作流执行。审校已有译本时，同时提供原书 PDF 和译稿项目。
+
+依据：[Codex 技能文档](https://developers.openai.com/codex/skills)、[Codex 定制说明](https://learn.chatgpt.com/docs/customization/overview)、[Claude Code 技能文档](https://code.claude.com/docs/en/skills)、[Claude Agent Skills 概述](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)。
+
+## 依赖
+
+核心审计 `scripts/audit_latex.py`、仓库检查 `scripts/check_repo.py` 和多数专项脚本只用 Python 标准库。脚本使用了 `list[str]`、`Path | None` 这类写法，需要 **Python 3.10+**。CI 使用 3.12。命令里的 `python` 指当前环境里的 Python 3；若系统只有 `python3`，把命令里的 `python` 换成 `python3`。
+
+按功能再装：
+
+| 用途 | 依赖 | 谁用 |
+| --- | --- | --- |
+| 读 PDF 文本、几何、渲染页面 | PyMuPDF（`import pymupdf`） | `skills/latex-translation-fidelity-audit/scripts/extract_pdf_text.py`；`skills/latex-eq-numbering-audit/scripts/find_orig_page.py`、`skills/latex-eq-numbering-audit/scripts/probe_eq_tags.py`、`skills/latex-eq-numbering-audit/scripts/render_orig_strip.py`、`skills/latex-eq-numbering-audit/scripts/textlayer_eqseq.py`、`skills/latex-eq-numbering-audit/scripts/verify_sections.py`；`latex-bookmark-anchor-audit` 与 `mathtranslation-build-verify` 的检查步骤 |
+| 公式编号条带图 | Pillow（`from PIL import ...`） | 仅 `skills/latex-eq-numbering-audit/scripts/render_orig_strip.py` |
+| 编译中文译稿 | TeX Live 的 XeLaTeX；有 `.bcf` 时要 Biber；有 `.idx` 时要 `texindy` | `skills/mathtranslation-build-verify/scripts/build_and_check.py` |
+| 中文与模板字体 | Fandol（Song / Kai / Fang / Hei）；模板还要 CMU Serif OpenType（`cmunrm.otf` 等） | 附带 ctexart 模板与示例译稿 |
+| 宏包 | `ctex`、`fontspec`、`xeCJK`、`amsmath`、`tikz-cd` 等，见模板导言区 | 附带模板 |
+| 可选 OCR | 本仓库不捆绑 OCR 引擎。扫描件流程按 RapidOCR 编写；Windows OCR 只是外部备选 | `pdf-scanned-ocr-bookmark` |
+| 可选 PDF 文本工具 | `pdftotext`（Poppler） | 示例说明和部分审计技能把它当作对照，不是 `audit_latex.py` 的必需命令 |
+
+可选 Python 包装在 `requirements-optional.txt`，按需安装，不要把它当成必须一次装齐的运行时：
+
+```bash
+python3 -m pip install pymupdf          # 读 PDF 时
+python3 -m pip install Pillow           # 跑 render_orig_strip.py 时
+```
+
+Ubuntu 上编译示例译稿可装：
+
+```bash
+sudo apt-get install -y texlive-xetex texlive-lang-chinese texlive-pictures \
+  texlive-latex-extra texlive-science texlive-bibtex-extra texlive-fonts-extra \
+  biber xindy texlive-binaries poppler-utils
+```
+
+Ubuntu 24.04 上，`cmunrm.otf` 这类 CMU OpenType 由 `texlive-fonts-extra` 提供。`fonts-cmu` 只有 TrueType，不够。`texindy` 来自 `xindy` 包。`xelatex`、`biber`、`texindy` 从 `PATH` 查找；不在 `PATH` 上时，把 `TEXLIVE_BIN` 设成 TeX Live 的 `bin` 目录。`skills/mathtranslation-build-verify/scripts/build_and_check.py` 会在该目录下同时尝试不带后缀和 `.exe` 的名字。
+
+从安装到最小示例的实测记录见 [docs/smoke-test.md](docs/smoke-test.md)。
 
 ## 工作流
 
@@ -50,6 +107,10 @@ git clone https://github.com/libinyam/mathtranslations-skill.git
 **ctexbook 类（当前书籍项目）。** `mathtranslation.cls` v3.x 由书籍项目维护，不在本仓库内。封面、目录、参考文献和术语索引走类文件的 `\makecover`、`\makecontents`、`\makebibliography`、`\printterminology`。biblatex 由类加载，正文只写 `\addbibresource`。
 
 **ctexart 单文件模板（本仓库附带）。** `assets/mathtranslations-translation-template.tex` 经版权所有者授权，随本仓库以 MIT 许可分发。这是单文件 ctexart 模板，用于该模板本身的项目：复制这份文件到项目里，不要改仓库中的原件。它不能代替 `mathtranslation.cls`。默认封面不插入数译标识。采用指南上的最新官方模板时，同样不要把其中的数译标识复制进项目。
+
+`mathtranslation.cls` 包装的是 ctexbook，有真正的 `\chapter` 层级，封面、目录、参考文献和术语索引走类文件接口。附带模板包装的是 ctexart，用 `\section` 作为最高章节层级，并自带本地术语表命令。示例 [examples/kernel-universal-property](examples/kernel-universal-property/README.md) 用的是附带 ctexart 模板，不需要类文件。
+
+书籍项目里有时才有的辅助模块，本仓库不包含，也不需要。例如 `skills/latex-eq-numbering-audit/scripts/verify_sections.py` 只在项目已经提供 `compare_eq_numbers`（需有 `extract(pdf, xmin, page_indices)`）时使用；没有该模块时脚本会停下，改用同目录下随仓库提供的其他编号脚本。`tools/build.sh`、`tools/figcrop.py` 等同理。
 
 ## 专项技能
 

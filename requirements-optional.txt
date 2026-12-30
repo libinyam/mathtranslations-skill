@@ -1,0 +1,10 @@
+# Optional Python packages. The core audit and repository checks use only the
+# standard library. Install a package only when you run the scripts that import it.
+#
+#   python3 -m pip install -r requirements-optional.txt
+#
+# PyMuPDF: PDF text, geometry, and page rendering
+# Pillow:  equation-number strip images (render_orig_strip.py)
+
+pymupdf
+Pillow
