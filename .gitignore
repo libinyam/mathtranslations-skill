@@ -26,3 +26,4 @@ __pycache__/
 *.vrb
 _build/
 build/
+_build_report.txt

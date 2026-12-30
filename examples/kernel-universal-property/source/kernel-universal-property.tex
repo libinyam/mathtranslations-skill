@@ -1,0 +1,125 @@
+% !TeX program = xelatex
+% Original lecture note for the mathtranslations-skill end-to-end demo.
+% License: MIT. See ../LICENSE.
+% This note is original writing. It is not excerpted from a textbook.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amsthm,amssymb}
+\usepackage{tikz-cd}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}[subsection]
+\newtheorem{definition}{Definition}[subsection]
+\newtheorem{lemma}{Lemma}[subsection]
+
+\title{The Universal Property of the Kernel}
+\author{mathtranslations-skill contributors}
+\date{30 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This short note records the universal property of the kernel of a group
+homomorphism. It is an original English source for a reproducible
+translation demo: theorem, proof, numbered equations, cross-references,
+a footnote, and one commutative diagram.
+\end{abstract}
+
+\tableofcontents
+
+\section{Kernels of group homomorphisms}
+\subsection{The universal property}
+
+Let \(G\) and \(H\) be groups, written multiplicatively, and let
+\(\varphi\colon G\to H\) be a group homomorphism. Write \(e_G\) and
+\(e_H\) for the identity elements.\footnote{The same argument applies
+verbatim to homomorphisms of abelian groups, with the identity written
+as \(0\).}
+
+\begin{definition}\label{def:kernel}
+The \emph{kernel} of \(\varphi\) is the subset
+\begin{align}
+  \ker\varphi
+  &=
+  \{g\in G\mid \varphi(g)=e_H\}.
+  \label{eq:kernel}
+\end{align}
+\end{definition}
+
+The inclusion \(\iota\colon\ker\varphi\hookrightarrow G\) is a group
+homomorphism, and the composite \(\varphi\circ\iota\) is the trivial
+homomorphism. The next theorem says that \(\iota\) is universal among
+homomorphisms into \(G\) with this property.
+
+\begin{theorem}\label{thm:kernel-universal}
+Let \(K\) be a group and let \(\psi\colon K\to G\) be a homomorphism
+such that \(\varphi\circ\psi\) is the trivial homomorphism
+\(K\to H\). Then there exists a unique homomorphism
+\(\overline{\psi}\colon K\to\ker\varphi\) satisfying
+\begin{align}
+  \iota\circ\overline{\psi}
+  &=
+  \psi.
+  \label{eq:factor}
+\end{align}
+\end{theorem}
+
+In other words, every homomorphism into \(G\) that is killed by
+\(\varphi\) factors uniquely through the kernel. The uniqueness is
+equivalent to the commutativity of the diagram
+\[
+\begin{tikzcd}[column sep=large,row sep=large]
+  K
+    \arrow[r,"\psi"]
+    \arrow[d,"\overline{\psi}"']
+  &
+  G
+  \\
+  \ker\varphi
+    \arrow[ur,hook,"\iota"']
+  &
+\end{tikzcd}
+\]
+in which the vertical arrow is the map whose existence and uniqueness
+are asserted by Theorem~\ref{thm:kernel-universal}.
+
+\begin{proof}
+For every \(k\in K\) the hypothesis gives
+\(\varphi(\psi(k))=e_H\), so \(\psi(k)\) lies in \(\ker\varphi\) by
+Definition~\ref{def:kernel} and equation~\eqref{eq:kernel}. Define
+\(\overline{\psi}\colon K\to\ker\varphi\) by
+\(\overline{\psi}(k)=\psi(k)\), viewing the value as an element of the
+kernel. This map is a homomorphism because \(\psi\) is a homomorphism,
+and it satisfies~\eqref{eq:factor} by construction.
+
+For uniqueness, suppose \(\eta\colon K\to\ker\varphi\) is another
+homomorphism with \(\iota\circ\eta=\psi\). Then for every \(k\in K\),
+\begin{align}
+  \iota\bigl(\eta(k)\bigr)
+  &=
+  \psi(k)
+  =
+  \iota\bigl(\overline{\psi}(k)\bigr).
+  \label{eq:unique}
+\end{align}
+The inclusion \(\iota\) is injective, so \(\eta(k)=\overline{\psi}(k)\).
+Thus \(\eta=\overline{\psi}\).
+\end{proof}
+
+\begin{lemma}\label{lem:kernel-subgroup}
+The kernel \(\ker\varphi\) is a subgroup of \(G\).
+\end{lemma}
+
+\begin{proof}
+The identity \(e_G\) lies in \(\ker\varphi\). If \(x,y\in\ker\varphi\),
+then \(\varphi(xy^{-1})=\varphi(x)\varphi(y)^{-1}=e_H\), so
+\(xy^{-1}\in\ker\varphi\).
+\end{proof}
+
+Lemma~\ref{lem:kernel-subgroup} is used only to confirm that the codomain
+of \(\overline{\psi}\) is a group. The factorization
+in~\eqref{eq:factor} is the content of
+Theorem~\ref{thm:kernel-universal}.
+
+\end{document}
