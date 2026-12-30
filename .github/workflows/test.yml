@@ -13,11 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run audit tests
-        run: python -m unittest tests.test_audit_latex
-      - name: Run repository quality tests
-        run: python -m unittest tests.test_repo_quality
-      - name: Run build driver tests
-        run: python -m unittest tests.test_build_and_check
+      - name: Run unit tests
+        run: python -m unittest discover -s tests
       - name: Check repository conventions
         run: python scripts/check_repo.py
