@@ -41,19 +41,35 @@ COMMAND_PATTERNS = {
 BIB_ENTRY_RE = re.compile(r"@\w+\s*\{\s*([^,\s]+)\s*,", re.IGNORECASE)
 TODO_RE = re.compile(r"\b(?:TODO|FIXME|XXX)\b|待译|待确认|待校", re.IGNORECASE)
 HARDCODED_REFERENCE_RE = re.compile(
-    r"(?:定理|引理|命题|推论|定义|公式|方程|式|图|表|章节?|附录)"
+    r"(?:定理|引理|命题|推论|定义|公式|方程|(?<![形方公等模格])式|图|表|章节?|附录)"
     r"\s*[~ ]*(?:第\s*)?\(?\d+(?:\.\d+){0,3}\)?"
 )
+# ``定理 3.\ref{...}`` keeps a literal chapter number in front of a real reference.
+REFERENCE_FOLLOWS_RE = re.compile(r"\.?\s*\\(?:eq|auto|c|C|page|v)?ref\b")
+VERBATIM_ENV_RE = re.compile(
+    r"\\begin\s*\{(verbatim|lstlisting|minted|comment)(\*?)\}.*?"
+    r"\\end\s*\{\1\2\}",
+    re.DOTALL,
+)
+VERB_RE = re.compile(r"\\verb\*?([^\sA-Za-z*])[^\n]*?\1")
+GRAPHICSPATH_RE = re.compile(r"\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}")
+DOCUMENT_CLASS_RE = re.compile(r"\\documentclass\b")
+INPUT_RE = re.compile(r"\\(?:input|include|subfile)\s*\{([^{}]+)\}")
+# The first matching pattern decides the severity of a log line. With
+# ``-file-line-error`` an error starts with ``./file.tex:12:``, not with ``!``.
 LOG_PATTERNS = (
-    ("error", re.compile(r"^! (?:LaTeX|Package|Class)? ?Error", re.IGNORECASE)),
+    ("error", re.compile(r"^! ")),
+    ("error", re.compile(r"^\S.*\.(?:tex|cls|sty|toc|aux|bbl|ind):\d+: ")),
     ("error", re.compile(r"Undefined control sequence", re.IGNORECASE)),
+    ("error", re.compile(r"Missing character: There is no")),
     ("error", re.compile(r"Emergency stop", re.IGNORECASE)),
     ("error", re.compile(r"Fatal error", re.IGNORECASE)),
     ("warning", re.compile(r"undefined references?", re.IGNORECASE)),
+    ("warning", re.compile(r"Reference .+ undefined", re.IGNORECASE)),
     ("warning", re.compile(r"Citation .+ undefined", re.IGNORECASE)),
     ("warning", re.compile(r"multiply defined", re.IGNORECASE)),
     ("warning", re.compile(r"Rerun to get cross-references right", re.IGNORECASE)),
-    ("warning", re.compile(r"Overfull \\\\hbox", re.IGNORECASE)),
+    ("warning", re.compile(r"Overfull \\[hv]box", re.IGNORECASE)),
 )
 NEWTERM_RE = re.compile(
     r"\\newterm\s*\{([^{}]+)\}\s*\{([^{}]+)\}\s*\{([^{}]+)\}"
@@ -157,7 +173,13 @@ def read_text(path: Path) -> str:
 
 
 def strip_comments(text: str) -> str:
-    return re.sub(r"(?<!\\)%.*$", "", text, flags=re.MULTILINE)
+    """Drop comments and verbatim material; line numbers stay the same."""
+
+    def blank(match: re.Match[str]) -> str:
+        return "\n" * match.group(0).count("\n")
+
+    text = re.sub(r"(?<!\\)((?:\\\\)*)%.*$", r"\1", text, flags=re.MULTILINE)
+    return VERB_RE.sub("", VERBATIM_ENV_RE.sub(blank, text))
 
 
 def line_number(text: str, offset: int) -> int:
@@ -168,9 +190,70 @@ def split_keys(value: str) -> list[str]:
     return [key.strip() for key in value.split(",") if key.strip()]
 
 
-def resolve_asset(project_root: Path, tex_file: Path, target: str) -> bool:
+def graphics_dirs(texts: dict[Path, str], project_root: Path) -> list[Path]:
+    """Directories named in ``\\graphicspath``, relative to file or project."""
+    found: list[Path] = []
+    for tex_file, text in texts.items():
+        for match in GRAPHICSPATH_RE.finditer(text):
+            for entry in re.findall(r"\{([^{}]*)\}", match.group(1)):
+                for base in (tex_file.parent, project_root):
+                    candidate = base / entry.strip()
+                    if candidate not in found:
+                        found.append(candidate)
+    return found
+
+
+def label_scopes(texts: dict[Path, str], project_root: Path) -> list[set[Path]]:
+    """Group files that are compiled together.
+
+    A project often keeps the source TeX beside the translation with the same
+    labels. Those are two documents, not duplicate labels. With fewer than two
+    root documents every file belongs to one scope.
+    """
+    children: dict[Path, set[Path]] = {}
+    for tex_file, text in texts.items():
+        children[tex_file] = set()
+        for match in INPUT_RE.finditer(text):
+            name = match.group(1).strip()
+            for base in (tex_file.parent, project_root):
+                for candidate in (base / name, base / f"{name}.tex"):
+                    resolved = candidate.resolve()
+                    if resolved in texts:
+                        children[tex_file].add(resolved)
+
+    def reach(start: Path) -> set[Path]:
+        seen: set[Path] = set()
+        stack = [start]
+        while stack:
+            current = stack.pop()
+            if current not in seen:
+                seen.add(current)
+                stack.extend(children[current])
+        return seen
+
+    included = {child for group in children.values() for child in group}
+    roots = [
+        path
+        for path, text in texts.items()
+        if DOCUMENT_CLASS_RE.search(text) and path not in included
+    ]
+    if len(roots) < 2:
+        return [set(texts)]
+    scopes = [reach(root) for root in roots]
+    orphans = set(texts).difference(*scopes)
+    if orphans:
+        scopes.append(orphans)
+    return scopes
+
+
+def resolve_asset(
+    project_root: Path,
+    tex_file: Path,
+    target: str,
+    extra_dirs: list[Path] | None = None,
+) -> bool:
     asset = Path(target)
-    bases = (tex_file.parent, project_root)
+    bases = (tex_file.parent, project_root, *(extra_dirs or []))
     extensions = ("", ".pdf", ".png", ".jpg", ".jpeg", ".eps", ".svg")
     for base in bases:
         for extension in extensions:
@@ -423,20 +506,23 @@ def audit(
     if not root.exists():
         return [f"Path does not exist: {root}"], warnings
 
+    root = root.resolve()
     project_root = root if root.is_dir() else root.parent
     tex_files = collect_files(root, ".tex")
     if not tex_files:
         return [f"No TeX files found under: {root}"], warnings
 
-    label_locations: dict[str, list[str]] = {}
-    reference_locations: dict[str, list[str]] = {}
+    texts = {path: strip_comments(read_text(path)) for path in tex_files}
+    image_dirs = graphics_dirs(texts, project_root)
+    label_locations: dict[str, list[tuple[Path, str]]] = {}
+    reference_locations: dict[str, list[tuple[Path, str]]] = {}
     citation_locations: dict[str, list[str]] = {}
     bibliography_keys: set[str] = set()
     bibliography_files: set[Path] = set(collect_files(project_root, ".bib"))
 
     for tex_file in tex_files:
         text = read_text(tex_file)
-        active_text = strip_comments(text)
+        active_text = texts[tex_file]
         display = tex_file.relative_to(project_root)
 
         for name, pattern in COMMAND_PATTERNS.items():
@@ -446,10 +532,14 @@ def audit(
                     continue
                 location = f"{display}:{line_number(active_text, match.start())}"
                 if name == "label":
-                    label_locations.setdefault(value, []).append(location)
+                    label_locations.setdefault(value, []).append(
+                        (tex_file, location)
+                    )
                 elif name == "reference":
                     for key in split_keys(value):
-                        reference_locations.setdefault(key, []).append(location)
+                        reference_locations.setdefault(key, []).append(
+                            (tex_file, location)
+                        )
                 elif name == "citation":
                     for key in split_keys(value):
                         citation_locations.setdefault(key, []).append(location)
@@ -460,7 +550,7 @@ def audit(
                         resolve_bib(project_root, tex_file, value)
                     )
                 elif name == "includegraphics":
-                    if not resolve_asset(project_root, tex_file, value):
+                    if not resolve_asset(project_root, tex_file, value, image_dirs):
                         errors.append(f"{location}: missing graphic asset {value!r}")
 
         for match in TODO_RE.finditer(text):
@@ -470,12 +560,7 @@ def audit(
             )
 
         for match in HARDCODED_REFERENCE_RE.finditer(active_text):
-            line_start = active_text.rfind("\n", 0, match.start()) + 1
-            line_end = active_text.find("\n", match.end())
-            if line_end == -1:
-                line_end = len(active_text)
-            line = active_text[line_start:line_end]
-            if "\\ref{" not in line and "\\eqref{" not in line:
+            if not REFERENCE_FOLLOWS_RE.match(active_text, match.end()):
                 warnings.append(
                     f"{display}:{line_number(active_text, match.start())}: possible "
                     f"hard-coded reference {match.group(0)!r}"
@@ -485,13 +570,35 @@ def audit(
         for match in BIB_ENTRY_RE.finditer(read_text(bib_file)):
             bibliography_keys.add(match.group(1).strip())
 
-    for label, locations in sorted(label_locations.items()):
-        if len(locations) > 1:
-            errors.append(f"duplicate label {label!r}: {', '.join(locations)}")
+    scopes = label_scopes(texts, project_root)
+    for label, places in sorted(label_locations.items()):
+        reported: set[tuple[str, ...]] = set()
+        for scope in scopes:
+            locations = tuple(where for path, where in places if path in scope)
+            if len(locations) > 1 and locations not in reported:
+                reported.add(locations)
+                errors.append(f"duplicate label {label!r}: {', '.join(locations)}")
 
-    for label, locations in sorted(reference_locations.items()):
-        if label not in label_locations:
-            errors.append(f"undefined reference {label!r}: {', '.join(locations)}")
+    # Files no root document includes may still be pulled in by a macro, so a
+    # label found there counts for every document.
+    in_documents = set().union(*(s for s in scopes if any(
+        DOCUMENT_CLASS_RE.search(texts[path]) for path in s
+    )))
+    for label, places in sorted(reference_locations.items()):
+        holders = {path for path, _ in label_locations.get(label, [])}
+        unresolved = [
+            where
+            for path, where in places
+            if not holders
+            or (
+                len(scopes) > 1
+                and path in in_documents
+                and holders <= in_documents
+                and not any(path in scope and holders & scope for scope in scopes)
+            )
+        ]
+        if unresolved:
+            errors.append(f"undefined reference {label!r}: {', '.join(unresolved)}")
 
     for key, locations in sorted(citation_locations.items()):
         if key not in bibliography_keys:
@@ -510,6 +617,7 @@ def audit(
                     if seen[key] == 1:
                         message = f"{display}:{number}: {normalized}"
                         (errors if severity == "error" else warnings).append(message)
+                    break
 
     if profile == "mathtranslations":
         profile_files = sorted(
@@ -529,6 +637,11 @@ def audit(
 
 
 def main() -> int:
+    # A piped stdout on Windows uses the locale code page, which may not hold
+    # Chinese text.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     args = parse_args()
     errors, warnings = audit(args.path.resolve(), profile=args.profile)
 

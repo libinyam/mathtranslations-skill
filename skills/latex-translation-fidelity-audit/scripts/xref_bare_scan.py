@@ -96,7 +96,11 @@ def main():
     a = ap.parse_args()
 
     root = os.path.abspath(a.project_dir)
-    mp = json.load(open(os.path.join(root, a.map), encoding='utf-8'))
+    map_path = os.path.join(root, a.map)
+    if not os.path.isfile(map_path):
+        sys.exit('%s not found. Build the project, then run aux_number_map.py on it '
+                 'first.' % map_path)
+    mp = json.load(open(map_path, encoding='utf-8'))
     SEC, SUB, THM, PROB = mp['sec'], mp['subsec'], mp['thm'], mp['prob']
 
     def resolve(num, pre, before, in_br):
@@ -185,4 +189,8 @@ def main():
 
 
 if __name__ == '__main__':
+    # Piped stdout on Windows uses the locale code page, which may not hold the text.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(encoding='utf-8', errors='replace')
     main()
