@@ -24,6 +24,7 @@ Resolution order for a bare number N in file F:
 Mapping is DERIVED FROM main.aux (never hand-maintained), so printed numbers and labels
 can never drift. Dry-run by default; pass --go to write files.
 """
+import os
 import re
 import sys
 
@@ -76,6 +77,10 @@ def build_by_chap(aux_text):
 
 def main():
     go = '--go' in sys.argv
+    if not os.path.isfile(BASE + '/main.aux'):
+        sys.exit('no main.aux in %s. Build the project first, run this script from the '
+                 'project directory, and set BASE / FILES / CHAP_OF at the top of a '
+                 'project copy of it.' % os.path.abspath(BASE))
     by_chap = build_by_chap(open(BASE + '/main.aux', encoding='utf-8', errors='replace').read())
 
     def resolve(fn, n, suf=''):

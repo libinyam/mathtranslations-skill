@@ -22,6 +22,10 @@ Usage:
     python section_parity.py <project_dir> [--chapters-dir chapters]
                              [--expect "I=6,II=5,III=8,..."]
 
+Chapter keys in `--expect` may be Roman (VI), Arabic (6) or the digits of the
+file name (06). A key that matches no chapter file is reported as a problem,
+and so is a count that differs. Exit status is 1 when a problem is found.
+
 `--expect` comes from reading the original ToC; without it the script just prints
 the census for you to compare by eye.
 """
@@ -38,6 +42,22 @@ PROB = re.compile(r'\\begin\{(?:prob|problem|exercise)\}')
 ADD_TOC = re.compile(r'\\addcontentsline\{toc\}\{(?:section|subsection)\}\{(?:习题|练习|[Ee]xercises?)\}')
 HEAD_TEXT = re.compile(r'习题|练习|Exercises?')
 PHANTOM = re.compile(r'\\phantomsection')
+
+
+ROMAN = {'I': 1, 'V': 5, 'X': 10, 'L': 50, 'C': 100}
+
+
+def chapter_number(key):
+    """'VI' / '6' / '06' -> 6; None when the key is none of these."""
+    key = key.strip().upper()
+    if key.isdigit():
+        return int(key)
+    if not key or any(c not in ROMAN for c in key):
+        return None
+    total = 0
+    for a, b in zip(key, key[1:] + ' '):
+        total += -ROMAN[a] if b != ' ' and ROMAN[b] > ROMAN[a] else ROMAN[a]
+    return total
 
 
 def title_of(text, m):
@@ -74,7 +94,10 @@ def main():
     expect = {}
     for part in filter(None, a.expect.split(',')):
         k, _, v = part.partition('=')
-        expect[k.strip()] = int(v)
+        number = chapter_number(k)
+        if number is None or not v.strip().isdigit():
+            sys.exit('--expect: cannot read %r; write e.g. "I=6,II=5"' % part)
+        expect[number] = int(v)
 
     grand = {'sec': 0, 'subsec': 0, 'ex_blocks': 0, 'probs': 0, 'headingless': 0}
     problems = []
@@ -103,7 +126,7 @@ def main():
             if probs == 0:
                 continue
             has_head = bool(ADD_TOC.search(body)) or bool(HEAD_TEXT.search(
-                ''.join(m.group(0) for m in ANY_HEADING.finditer(body))))
+                '\n'.join(title_of(body, m) for m in ANY_HEADING.finditer(body))))
             n_blk += 1
             if not has_head:
                 n_headless += 1
@@ -115,11 +138,14 @@ def main():
                                 % (name, (title or '?')[:34]))
 
         key = re.search(r'ch(\d+)', name)
-        key = key.group(1) if key else '?'
+        key = int(key.group(1)) if key else None
         flag = ''
         if key in expect:
-            flag = '  expect=%d %s' % (expect[key],
-                                       'OK' if expect[key] == len(marks) - 1 else '<<< MISMATCH')
+            want, have = expect.pop(key), len(marks) - 1
+            flag = '  expect=%d %s' % (want, 'OK' if want == have else '<<< MISMATCH')
+            if want != have:
+                problems.append('%s  has %d section(s), the original has %d'
+                                % (name, have, want))
         print('%-46s %4d %5d %5d %6d %7d%s' %
               (name[:46], len(marks) - 1, n_sub, n_blk, n_prob, n_headless, flag))
         grand['sec'] += len(marks) - 1
@@ -133,13 +159,21 @@ def main():
                                          grand['ex_blocks'], grand['probs'],
                                          grand['headingless']))
 
+    for number in sorted(expect):
+        problems.append('chapter %d is in --expect but has no chapter file' % number)
+
     if problems:
         print('\n!! %d structural problem(s):' % len(problems))
         for p in problems:
             print('   ' + p)
     else:
         print('\nno structural problem found.')
+    return 1 if problems else 0
 
 
 if __name__ == '__main__':
-    main()
+    # Piped stdout on Windows uses the locale code page, which may not hold the text.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(encoding='utf-8', errors='replace')
+    sys.exit(main())

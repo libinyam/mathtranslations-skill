@@ -34,6 +34,11 @@ import subprocess
 import sys
 import time
 
+# Piped stdout on Windows uses the locale code page, which may not hold the text.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, 'reconfigure'):
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+
 BASE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 JOB = os.environ.get('MT_JOB', 'main')
 BIN = os.environ.get('TEXLIVE_BIN')

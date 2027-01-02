@@ -47,6 +47,82 @@ class AuditLatexTests(unittest.TestCase):
             self.assertEqual([], errors)
             self.assertEqual([], warnings)
 
+    def write(self, root: Path, files: dict[str, str]) -> None:
+        for name, text in files.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+    def test_source_and_translation_may_share_labels(self) -> None:
+        document = "\\documentclass{article}\\label{a}\\ref{a}\n"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write(root, {"source/s.tex": document, "zh/main.tex": document})
+            self.assertEqual(([], []), AUDIT.audit(root))
+
+            self.write(
+                root,
+                {
+                    "source/s.tex": document + "\\label{only}",
+                    "zh/main.tex": document + "\\ref{only}\\input{ch}",
+                    "zh/ch.tex": "\\label{a}",
+                },
+            )
+            errors, _ = AUDIT.audit(root)
+            self.assertEqual(2, len(errors), errors)
+            self.assertIn("duplicate label 'a': zh/ch.tex:1, zh/main.tex:1", errors[0])
+            self.assertIn("undefined reference 'only': zh/main.tex:2", errors[1])
+
+    def test_graphicspath_and_verbatim(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write(
+                root,
+                {
+                    "main.tex": "\\graphicspath{{images/}{fig/}}\n"
+                    "\\includegraphics{one}\n"
+                    "\\begin{lstlisting}\n\\ref{nothing}\n\\end{lstlisting}\n"
+                    "\\verb|\\ref{x}|\n\\includegraphics{absent}\n",
+                    "fig/one.png": "",
+                },
+            )
+            errors, _ = AUDIT.audit(root)
+            self.assertEqual(["main.tex:7: missing graphic asset 'absent'"], errors)
+
+    def test_hard_coded_reference_beside_a_real_one(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write(
+                root,
+                {
+                    "main.tex": "\\label{a}由定义 1.1.1 与式~\\eqref{a}, "
+                    "定理 3.\\ref{a} 可写成形式 2.\n"
+                },
+            )
+            _, warnings = AUDIT.audit(root)
+            self.assertEqual(
+                ["main.tex:1: possible hard-coded reference '定义 1.1.1'"], warnings
+            )
+
+    def test_log_written_with_file_line_error(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.write(
+                root,
+                {
+                    "main.tex": "x\n",
+                    "main.log": "./main.tex:12: Missing } inserted.\n"
+                    "./main.tex:20: LaTeX Error: File `foo.sty' not found.\n"
+                    "./main.tex:21: Undefined control sequence.\n"
+                    "Missing character: There is no 核 in font cmr10!\n"
+                    "Overfull \\hbox (12.3pt too wide) in paragraph at lines 3--4\n"
+                    "LaTeX Warning: Reference `x' on page 1 undefined on input line 5.\n",
+                },
+            )
+            errors, warnings = AUDIT.audit(root)
+            self.assertEqual(4, len(errors), errors)
+            self.assertEqual(2, len(warnings), warnings)
+
     def test_reports_structural_problems(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

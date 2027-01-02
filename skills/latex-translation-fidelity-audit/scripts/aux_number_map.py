@@ -163,4 +163,8 @@ def main():
 
 
 if __name__ == '__main__':
+    # Piped stdout on Windows uses the locale code page, which may not hold the text.
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, 'reconfigure'):
+            _stream.reconfigure(encoding='utf-8', errors='replace')
     main()
