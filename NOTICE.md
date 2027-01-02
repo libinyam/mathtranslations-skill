@@ -16,6 +16,10 @@ maintained with the book and is not part of this repository. The repository
 does include the authorized single-file ctexart template. The MathTranslations
 logo is no longer distributed with this repository.
 
+The twelve specialized skills under `skills/` were contributed by a friend of
+the maintainer, who agreed to their public release in this repository. They
+have since been edited here.
+
 The template profile was derived by inspecting the user-supplied archive
 `MathTranslations-Template.c9598d4a8d56.zip` on 2026-08-22. Its SHA-256 was
 `F74809A3B63F2AE1FD8C7554EF3B43D8AD8C7240969838DB928BD3CF529BF2EF`.
