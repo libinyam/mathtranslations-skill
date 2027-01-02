@@ -1,15 +1,15 @@
 # Attribution
 
-This independent, agent-agnostic skill was derived from the public workflow
-described in:
+This is the official MathTranslations (数译) agent skill. Its workflow comes
+from:
 
 - MathTranslations, "Guide / 数学翻译指南"
 - <https://mathtranslations.org/guide/>
 - Accessed 2026-08-22
 
-The repository paraphrases that workflow and adds its own structure: the root
-`SKILL.md`, `references/`, the `skills/` collection, and deterministic audit
-scripts. It does not include a copy of the site's live terminology database.
+The repository follows that workflow in the root `SKILL.md`, `references/`,
+the `skills/` collection, and deterministic audit scripts. It does not include
+a copy of the site's live terminology database.
 
 Book projects use `mathtranslation.cls` v3.x (ctexbook). That class is
 maintained with the book and is not part of this repository. The repository
@@ -35,6 +35,3 @@ authorized archive under the same MIT-License authorization, and the earlier
 `MathTranslations-Template.*` name refers to previous releases of the same
 template. The logo was previously distributed as `assets/logo.pdf` under the
 same authorization; it is no longer included in this repository.
-
-MathTranslations and its website are not affiliated with or responsible for
-this repository.
